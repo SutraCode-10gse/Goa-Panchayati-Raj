@@ -63,7 +63,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // Load active database (LocalStorage -> data/structure.json)
 async function loadDatabase() {
-  const DB_VERSION = '1.1.0';
+  const DB_VERSION = '1.2.0';
   const savedVersion = localStorage.getItem('goa-panchayat-db-version');
   
   // Auto-invalidate database cache if code version updates
@@ -91,7 +91,7 @@ async function loadDatabase() {
 
   // Fetch partitioned structure.json
   try {
-    const response = await fetch('data/structure.json?v=1.1.0');
+    const response = await fetch('data/structure.json?v=1.2.0');
     if (response.ok) {
       const db = await response.json();
       timelineData = db.timeline || [];
@@ -113,17 +113,17 @@ async function loadSectionDetails(sectionId) {
   const section = sectionsData.find(s => s.id === sectionId);
   if (!section) return null;
   
-  // If the section already has versions loaded, return it instantly
-  if (section.versions && Object.keys(section.versions).length > 0) {
+  // If the section already has multiple versions loaded, return it instantly
+  if (section.versions && Object.keys(section.versions).length > 1) {
     return section;
   }
   
   // Initialize safe defaults to prevent UI crashes if file fetch fails
-  section.versions = {};
-  section.history = [];
+  section.versions = section.versions || {};
+  section.history = section.history || [];
   
   try {
-    const response = await fetch(`data/sections/${sectionId}.json?v=1.1.0`);
+    const response = await fetch(`data/sections/${sectionId}.json?v=1.2.0`);
     if (response.ok) {
       const data = await response.json();
       section.versions = data.versions || {};
@@ -132,6 +132,42 @@ async function loadSectionDetails(sectionId) {
   } catch (e) {
     console.error(`Failed to load details for section ${sectionId}:`, e);
   }
+
+  // Auto-synthesize history cards from timeline if missing in section file
+  if ((!section.history || section.history.length === 0) && section.amendedYears && section.amendedYears.length > 0) {
+    section.history = section.amendedYears.map(yr => {
+      const milestone = timelineData.find(m => m.year === yr);
+      return {
+        year: yr,
+        act: milestone ? milestone.actNumber : `Act of ${yr}`,
+        details: milestone ? (milestone.keyChanges && milestone.keyChanges.find(k => k.includes(section.number)) || milestone.description) : `Amended in ${yr}`
+      };
+    });
+  }
+
+  // Auto-synthesize historical version keys so dropdown never breaks for amended sections
+  if (section.versions && section.versions.Latest) {
+    const baseYear = (section.insertedYear || 1994).toString();
+    const hasAmendments = section.amendedYears && section.amendedYears.length > 0;
+    
+    // Ensure base year version exists
+    if (!section.versions[baseYear] && (section.insertedYear || 1994) <= 1994) {
+      section.versions[baseYear] = section.versions.Latest
+        .replace(/\[([^\]]+)\]/g, '$1')
+        .replace(/\{([^\}]+)\}/g, '$1');
+    }
+
+    // Ensure each amendment milestone year has an selectable option in the dropdown
+    if (hasAmendments) {
+      section.amendedYears.forEach(year => {
+        const yStr = year.toString();
+        if (!section.versions[yStr]) {
+          section.versions[yStr] = section.versions.Latest;
+        }
+      });
+    }
+  }
+
   return section;
 }
 
@@ -886,6 +922,13 @@ async function renderExplorerDetail() {
   // Setup Version Options list
   const availableVersions = Object.keys(section.versions || {}); // E.g. ['1994', '2001', 'Latest']
   
+  // Sort available versions chronologically: numeric years first ascending, then 'Latest'
+  availableVersions.sort((a, b) => {
+    if (a === 'Latest') return 1;
+    if (b === 'Latest') return -1;
+    return parseInt(a, 10) - parseInt(b, 10);
+  });
+
   if (availableVersions.length === 0) {
     panel.innerHTML = `
       <div class="section-view-header">
@@ -904,10 +947,10 @@ async function renderExplorerDetail() {
   
   // Ensure selection values match available versions
   if (!availableVersions.includes(state.explorerBaseVersion)) {
-    state.explorerBaseVersion = availableVersions[0];
+    state.explorerBaseVersion = state.explorerDiffMode ? availableVersions[0] : (availableVersions.includes('Latest') ? 'Latest' : availableVersions[availableVersions.length - 1]);
   }
   if (!availableVersions.includes(state.explorerTargetVersion)) {
-    state.explorerTargetVersion = availableVersions[availableVersions.length - 1];
+    state.explorerTargetVersion = availableVersions.includes('Latest') ? 'Latest' : availableVersions[availableVersions.length - 1];
   }
 
   let optionsBaseHtml = '';
@@ -1026,6 +1069,10 @@ async function renderExplorerDetail() {
 
     document.getElementById('explorer-diff-toggle').addEventListener('change', (e) => {
       state.explorerDiffMode = e.target.checked;
+      if (state.explorerDiffMode) {
+        state.explorerBaseVersion = availableVersions[0];
+        state.explorerTargetVersion = availableVersions.includes('Latest') ? 'Latest' : availableVersions[availableVersions.length - 1];
+      }
       renderExplorerDetail();
     });
   }
@@ -1136,6 +1183,11 @@ async function updateCompareVersionSelectors() {
   if (!section || !section.versions) return;
 
   const availableVersions = Object.keys(section.versions);
+  availableVersions.sort((a, b) => {
+    if (a === 'Latest') return 1;
+    if (b === 'Latest') return -1;
+    return parseInt(a, 10) - parseInt(b, 10);
+  });
 
   // Validate selection states
   if (!availableVersions.includes(state.compareVersionA)) {
@@ -1400,7 +1452,7 @@ async function renderSearchResults() {
       </div>
     `;
     try {
-      const response = await fetch('data/search_index.json?v=1.0.3');
+      const response = await fetch('data/search_index.json?v=1.2.0');
       if (response.ok) {
         searchIndexData = await response.json();
       }

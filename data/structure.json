@@ -187,6 +187,50 @@
       "keyChanges": [
         "Substituted maximum rate ceilings across building taxes, lands, markets, and fees in Schedule III."
       ]
+    },
+    {
+      "year": 2023,
+      "actNumber": "Goa Act No. 13 of 2023",
+      "title": "The Goa Panchayat Raj (Amendment) Act, 2023",
+      "date": "March 14, 2023",
+      "effectiveDate": "March 14, 2023",
+      "description": "Passed on 18-01-2023, assented to by the Governor on 06-03-2023, published in Official Gazette Series I No. 49 (Extraordinary) dated 14-03-2023.",
+      "keyChanges": [
+        "Amended Section 47 empowering Secretary to issue commercial licenses under sections 68-71 and directly upon order of the BDO.",
+        "Substituted Section 66(2) and inserted sub-sections (2A) to (2F) establishing 30-day BDO deemed building permissions and 30-day deemed occupancy certificates.",
+        "Amended Section 68 to apply deemed permission provisions to industrial factories and machinery installations.",
+        "Amended Section 72(1) and inserted sub-sections (2A), (2B) establishing 30-day BDO deemed commercial licensing."
+      ]
+    },
+    {
+      "year": 2025,
+      "actNumber": "Goa Act No. 24 of 2025",
+      "title": "The Goa Panchayat Raj (Amendment) Act, 2025",
+      "date": "August 7, 2025",
+      "effectiveDate": "August 7, 2025",
+      "description": "Bill No. 41 of 2025 passed by the Legislative Assembly of Goa on 07-08-2025 and enacted to come into force at once.",
+      "keyChanges": [
+        "Amended Section 47(i) exempting repairs of single dwelling units from requiring a Panchayat resolution before permission is issued.",
+        "Amended Section 47-B reducing compliance execution timeline from one month to 15 days.",
+        "Amended Section 66(2) slashing deemed building permission review timeline from 30 days to 15 days, with mandatory single communication for observations within 7 days.",
+        "Amended Section 66(2E) slashing deemed occupancy certificate review timeline to 15 days, with observations in a single communication within 7 days.",
+        "Amended Section 72(2A) reducing commercial licensing review to 7 days for deemed license, with observations within 3 days.",
+        "Inserted Section 72-A authorizing Panchayat to seal premises carrying on trade or occupation without a license, with appeal to Director."
+      ]
+    },
+    {
+      "year": 2025,
+      "actNumber": "Ordinance No. 1 of 2025",
+      "title": "The Goa Panchayat Raj (Amendment) Ordinance, 2025",
+      "date": "November 14, 2025",
+      "effectiveDate": "November 12, 2025",
+      "description": "Promulgated by the Governor of Goa on 12-11-2025, published in Official Gazette Series I No. 33 (Extraordinary No. 3) dated 14-11-2025.",
+      "keyChanges": [
+        "Amended Section 47 striking 'also' to establish direct mandatory executive power for the Secretary.",
+        "Amended Section 54(1) and (2) reducing Panchayat ordinary meeting interval and special meeting convening from 15 days to 7 days.",
+        "Amended Section 54(3) reducing ordinary meeting notice to 3 clear days (from 7) and special meeting notice to 2 clear days (from 3).",
+        "Amended Section 66(1) inserting proviso deeming any building reflected in record of rights and first promulgated survey plan under Goa Land Revenue Code, 1968 to have been erected with due permission."
+      ]
     }
   ],
   "chapters": [
@@ -203,7 +247,7 @@
     {
       "id": "ch3",
       "title": "Chapter III: Functions, Duties and Powers of Panchayats, Sarpanch and Deputy Sarpanch",
-      "range": "Sec 60 - 112"
+      "range": "Sec 60 - 112-F"
     },
     {
       "id": "ch4",
@@ -754,7 +798,9 @@
       "title": "Executive powers and functions of the Secretary",
       "tier": "Village Panchayat",
       "amendedYears": [
-        1997
+        1997,
+        2023,
+        2025
       ],
       "insertedYear": 1994
     },
@@ -773,7 +819,9 @@
       "number": "47-B",
       "title": "Execution of order by the Secretary",
       "tier": "Village Panchayat",
-      "amendedYears": [],
+      "amendedYears": [
+        2025
+      ],
       "insertedYear": 2010
     },
     {
@@ -846,7 +894,8 @@
       "title": "Meeting of the Panchayat",
       "tier": "Village Panchayat",
       "amendedYears": [
-        1997
+        1997,
+        2025
       ],
       "insertedYear": 1994
     },
@@ -964,7 +1013,10 @@
       "tier": "Village Panchayat",
       "amendedYears": [
         1997,
-        2021
+        2001,
+        2021,
+        2023,
+        2025
       ],
       "insertedYear": 1994
     },
@@ -984,7 +1036,8 @@
       "title": "Permission for the construction of factories and the installation of machinery",
       "tier": "Village Panchayat",
       "amendedYears": [
-        1997
+        1997,
+        2023
       ],
       "insertedYear": 1994
     },
@@ -1022,9 +1075,20 @@
       "title": "Provisions applicable to permission and licences",
       "tier": "Village Panchayat",
       "amendedYears": [
-        1997
+        1997,
+        2023,
+        2025
       ],
       "insertedYear": 1994
+    },
+    {
+      "id": "gen_sec_72_A",
+      "chapterId": "ch3",
+      "number": "72-A",
+      "title": "Sealing of premises carrying on any trade and or occupation without licence",
+      "tier": "Village Panchayat",
+      "amendedYears": [],
+      "insertedYear": 2025
     },
     {
       "id": "gen_sec_73",

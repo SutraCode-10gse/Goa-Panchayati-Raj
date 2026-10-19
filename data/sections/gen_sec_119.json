@@ -11,7 +11,27 @@
   ],
   "insertedYear": 1994,
   "versions": {
-    "Latest": "119. Delimitation of territorial constituencies.—\n\n—   The   Government   shall,   by \nnotification,— \n[(a) divide the area within the jurisdiction of North Goa Zilla Panchayat and \nSouth Goa Zilla Panchayat into 30 and 20 single member territorial constituencies \nrespectively, for the purpose of election, to such Zilla Panchayat.] \n(b) determine the territorial constituencies or constituencies in which seats are \nreserved for the Scheduled Castes, Scheduled Tribes, Backward Classes and Women."
+    "1994": "119. Delimitation of territorial constituencies.— The Government shall, by notification,—\n(a) divide the area within the jurisdiction of North Goa Zilla Panchayat and South Goa Zilla Panchayat into single member territorial constituencies for the purpose of election to such Zilla Panchayat;\n(b) determine the territorial constituencies or constituencies in which seats are reserved for the Scheduled Castes, Scheduled Tribes, Backward Classes and Women.",
+    "2000": "119. Delimitation of territorial constituencies.— The Government shall, by notification,—\n(a) divide the area within the jurisdiction of North Goa Zilla Panchayat and South Goa Zilla Panchayat into single member territorial constituencies for the purpose of election to such Zilla Panchayat;\n(b) determine the territorial constituencies or constituencies in which seats are reserved for the Scheduled Castes, Scheduled Tribes, Backward Classes and Women.",
+    "2015": "119. Delimitation of territorial constituencies.— The Government shall, by notification,—\n(a) divide the area within the jurisdiction of North Goa Zilla Panchayat and South Goa Zilla Panchayat into 25 single member territorial constituencies respectively, for the purpose of election, to such Zilla Panchayat;\n(b) determine the territorial constituencies or constituencies in which seats are reserved for the Scheduled Castes, Scheduled Tribes, Backward Classes and Women.",
+    "2021": "119. Delimitation of territorial constituencies.— The Government shall, by notification,—\n(a) divide the area within the jurisdiction of North Goa Zilla Panchayat and South Goa Zilla Panchayat into 30 and 20 single member territorial constituencies respectively, for the purpose of election, to such Zilla Panchayat;\n(b) determine the territorial constituencies or constituencies in which seats are reserved for the Scheduled Castes, Scheduled Tribes, Backward Classes and Women.",
+    "Latest": "119. Delimitation of territorial constituencies.— The Government shall, by notification,—\n(a) divide the area within the jurisdiction of North Goa Zilla Panchayat and South Goa Zilla Panchayat into 30 and 20 single member territorial constituencies respectively, for the purpose of election, to such Zilla Panchayat;\n(b) determine the territorial constituencies or constituencies in which seats are reserved for the Scheduled Castes, Scheduled Tribes, Backward Classes and Women."
   },
-  "history": []
+  "history": [
+    {
+      "year": 2000,
+      "act": "Act 11 of 2000",
+      "details": "Substituted clause (a) to divide territorial constituencies."
+    },
+    {
+      "year": 2015,
+      "act": "Act 6 of 2015",
+      "details": "Substituted clause (a) fixing 25 single-member territorial constituencies each for North Goa and South Goa Zilla Panchayats."
+    },
+    {
+      "year": 2021,
+      "act": "Act 32 of 2021",
+      "details": "Substituted clause (a) to divide North Goa Zilla Panchayat into 30 and South Goa Zilla Panchayat into 20 single member territorial constituencies."
+    }
+  ]
 }

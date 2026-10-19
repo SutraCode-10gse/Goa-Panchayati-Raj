@@ -5,11 +5,26 @@
   "title": "Permission for the construction of factories and the installation of machinery",
   "tier": "Village Panchayat",
   "amendedYears": [
-    1997
+    1997,
+    2023
   ],
   "insertedYear": 1994,
   "versions": {
-    "Latest": "68. Permission for the construction of factories and the installation of machinery.—\n\n—   \n[(1)] No person shall, without the permission of the Panchayat and \nexcept in accordance with the condition specified in such permission,— \n(a) construct or establish any factory, workshop or workplace in which it is \nproposed to employ steam power, water power; or other mechanical power or electrical \npower; or \n(b) install in any premises, any machinery or manufacturing plant driven by any \npower as aforesaid, not being machinery or manufacturing plant exempted by rules \nmade by the Government under this Act. \n[(2) The provisions of sub-sections (2), (3), (4), (5), (6) and Explanation to section 66 \nof the Act shall apply   mutatis mutandis ,   to this section.]"
+    "1994": "68. Permission for the construction of factories and the installation of machinery.— No person shall, without the permission of the Panchayat and except in accordance with the condition specified in such permission,—\n(a) construct or establish any factory, workshop or workplace in which it is proposed to employ steam power, water power; or other mechanical power or electrical power; or\n(b) install in any premises, any machinery or manufacturing plant driven by any power as aforesaid, not being machinery or manufacturing plant exempted by rules made by the Government under this Act.",
+    "1997": "68. Permission for the construction of factories and the installation of machinery.— (1) No person shall, without the permission of the Panchayat and except in accordance with the condition specified in such permission,—\n(a) construct or establish any factory, workshop or workplace in which it is proposed to employ steam power, water power; or other mechanical power or electrical power; or\n(b) install in any premises, any machinery or manufacturing plant driven by any power as aforesaid, not being machinery or manufacturing plant exempted by rules made by the Government under this Act.\n(2) The provisions of sub-sections (2), (3), (4), (5), (6) and Explanation to section 66 of the Act shall apply mutatis mutandis, to this section.",
+    "2023": "68. Permission for the construction of factories and the installation of machinery.— (1) No person shall, without the permission of the Panchayat and except in accordance with the condition specified in such permission,—\n(a) construct or establish any factory, workshop or workplace in which it is proposed to employ steam power, water power; or other mechanical power or electrical power; or\n(b) install in any premises, any machinery or manufacturing plant driven by any power as aforesaid, not being machinery or manufacturing plant exempted by rules made by the Government under this Act.\n(2) The provisions of sub-sections (2), (2A), (2B), (2C), (2D), (2E), (2F), (3), (4), (5), (6) and Explanation to section 66 of this Act shall apply mutatis mutandis, to this section.",
+    "Latest": "68. Permission for the construction of factories and the installation of machinery.— (1) No person shall, without the permission of the Panchayat and except in accordance with the condition specified in such permission,—\n(a) construct or establish any factory, workshop or workplace in which it is proposed to employ steam power, water power; or other mechanical power or electrical power; or\n(b) install in any premises, any machinery or manufacturing plant driven by any power as aforesaid, not being machinery or manufacturing plant exempted by rules made by the Government under this Act.\n(2) The provisions of sub-sections (2), (2A), (2B), (2C), (2D), (2E), (2F), (3), (4), (5), (6) and Explanation to section 66 of this Act shall apply mutatis mutandis, to this section."
   },
-  "history": []
+  "history": [
+    {
+      "year": 1997,
+      "act": "Act 1 of 1997",
+      "details": "Numbered the existing section as sub-section (1) and inserted sub-section (2) applying the appeals, demolition, and stop-work powers under Section 66(2)-(6) mutatis mutandis to factory and machinery installations."
+    },
+    {
+      "year": 2023,
+      "act": "Act 13 of 2023",
+      "details": "Substituted sub-section (2) to extend the newly enacted Deemed Permission, Deemed Occupancy Certificate, and intimation notice provisions under Section 66(2)-(2F) mutatis mutandis to factory and machinery permissions."
+    }
+  ]
 }
