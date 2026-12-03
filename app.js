@@ -16,80 +16,88 @@ window.addEventListener('error', function(e) {
   document.body.appendChild(errDiv);
 });
 
-// Active Database (will be dynamically populated from LocalStorage, data.json, or data.js fallback)
+// Active Database
 let timelineData = [];
 let chaptersData = [];
 let sectionsData = [];
 let searchIndexData = null;
+let toastTimer = null;
 
 // Application State
 const state = {
   activeTab: 'dashboard',
   theme: 'dark',
-  
+
   // Explorer State
   selectedChapterId: 'ch2',
   selectedSectionId: null,
-  expandedChapters: new Set(['ch2']), // Start with Chapter II expanded by default
   explorerBaseVersion: '1994',
   explorerTargetVersion: 'Latest',
   explorerDiffMode: false,
 
   // Compare Engine State
-  compareSectionId: 'sec66', // Default to Section 66 (most interesting)
+  compareSectionId: 'sec66',
   compareVersionA: '1994',
   compareVersionB: 'Latest',
   compareLayout: 'inline',
 
   // Timeline State
-  selectedTimelineIndex: 0, // Start with first milestone (Principal Act Enactment)
+  selectedTimelineIndex: 0,
 
-  // Search Queries
+  // Search & Reader State
   globalSearchQuery: '',
   readerSearchQuery: '',
+  readerChapterFilter: 'all',
   readerShowVp: true,
   readerShowZp: true,
-  readerActiveSecId: null
+  readerAmendedOnly: false,
+  readerActiveSecId: null,
+  readerMatchedList: [],
+  readerFontSize: 16,
+  readerSerifMode: false,
+
+  // Bookmarks (section IDs)
+  bookmarks: []
 };
 
 // Initialize Application
 document.addEventListener('DOMContentLoaded', async () => {
   await loadDatabase();
-  generateMissingSections();
+  initPreferences();
   initTheme();
   setupEventListeners();
   renderAll();
 });
 
-// Load active database (LocalStorage -> data/structure.json)
+// ==========================================
+// DATA LOADING & PREFERENCES
+// ==========================================
+
 async function loadDatabase() {
   const DB_VERSION = '1.2.0';
   const savedVersion = localStorage.getItem('goa-panchayat-db-version');
-  
-  // Auto-invalidate database cache if code version updates
+
   if (savedVersion !== DB_VERSION) {
     localStorage.removeItem('goa-panchayat-db');
     localStorage.setItem('goa-panchayat-db-version', DB_VERSION);
   }
 
   const localDb = localStorage.getItem('goa-panchayat-db');
-  
+
   if (localDb) {
     try {
       const db = JSON.parse(localDb);
       timelineData = db.timeline || [];
       chaptersData = db.chapters || [];
       sectionsData = db.sections || [];
-      
       updateDbStatusIndicator(true);
       return;
     } catch (e) {
-      console.error("Error parsing custom database, resetting to default...", e);
+      console.error('Error parsing custom database, resetting to default...', e);
       localStorage.removeItem('goa-panchayat-db');
     }
   }
 
-  // Fetch partitioned structure.json
   try {
     const response = await fetch('data/structure.json?v=1.2.0');
     if (response.ok) {
@@ -97,31 +105,36 @@ async function loadDatabase() {
       timelineData = db.timeline || [];
       chaptersData = db.chapters || [];
       sectionsData = db.sections || [];
-      
       updateDbStatusIndicator(false);
       return;
     }
   } catch (e) {
-    console.error("Failed to fetch database structure from data/structure.json:", e);
+    console.error('Failed to fetch database structure from data/structure.json:', e);
   }
 
   updateDbStatusIndicator(false, true);
 }
 
-// Lazy load individual section details on demand
+async function ensureSearchIndexLoaded() {
+  if (searchIndexData) return searchIndexData;
+  const response = await fetch('data/search_index.json?v=1.2.0');
+  if (response.ok) {
+    searchIndexData = await response.json();
+  }
+  return searchIndexData;
+}
+
 async function loadSectionDetails(sectionId) {
   const section = sectionsData.find(s => s.id === sectionId);
   if (!section) return null;
-  
-  // If the section already has multiple versions loaded, return it instantly
+
   if (section.versions && Object.keys(section.versions).length > 1) {
     return section;
   }
-  
-  // Initialize safe defaults to prevent UI crashes if file fetch fails
+
   section.versions = section.versions || {};
   section.history = section.history || [];
-  
+
   try {
     const response = await fetch(`data/sections/${sectionId}.json?v=1.2.0`);
     if (response.ok) {
@@ -133,31 +146,27 @@ async function loadSectionDetails(sectionId) {
     console.error(`Failed to load details for section ${sectionId}:`, e);
   }
 
-  // Auto-synthesize history cards from timeline if missing in section file
   if ((!section.history || section.history.length === 0) && section.amendedYears && section.amendedYears.length > 0) {
     section.history = section.amendedYears.map(yr => {
       const milestone = timelineData.find(m => m.year === yr);
       return {
         year: yr,
         act: milestone ? milestone.actNumber : `Act of ${yr}`,
-        details: milestone ? (milestone.keyChanges && milestone.keyChanges.find(k => k.includes(section.number)) || milestone.description) : `Amended in ${yr}`
+        details: milestone ? ((milestone.keyChanges && milestone.keyChanges.find(k => k.includes(section.number))) || milestone.description) : `Amended in ${yr}`
       };
     });
   }
 
-  // Auto-synthesize historical version keys so dropdown never breaks for amended sections
   if (section.versions && section.versions.Latest) {
     const baseYear = (section.insertedYear || 1994).toString();
     const hasAmendments = section.amendedYears && section.amendedYears.length > 0;
-    
-    // Ensure base year version exists
+
     if (!section.versions[baseYear] && (section.insertedYear || 1994) <= 1994) {
       section.versions[baseYear] = section.versions.Latest
         .replace(/\[([^\]]+)\]/g, '$1')
         .replace(/\{([^\}]+)\}/g, '$1');
     }
 
-    // Ensure each amendment milestone year has an selectable option in the dropdown
     if (hasAmendments) {
       section.amendedYears.forEach(year => {
         const yStr = year.toString();
@@ -171,43 +180,123 @@ async function loadSectionDetails(sectionId) {
   return section;
 }
 
+function initPreferences() {
+  try {
+    const savedBookmarks = JSON.parse(localStorage.getItem('goa-tracker-bookmarks') || '[]');
+    if (Array.isArray(savedBookmarks)) {
+      state.bookmarks = savedBookmarks;
+    }
+  } catch {
+    state.bookmarks = [];
+  }
+
+  const savedFont = parseInt(localStorage.getItem('goa-reader-font-size') || '16', 10);
+  if (!Number.isNaN(savedFont) && savedFont >= 13 && savedFont <= 22) {
+    state.readerFontSize = savedFont;
+  }
+
+  state.readerSerifMode = localStorage.getItem('goa-reader-serif') === 'true';
+  applyReaderTypography();
+  renderBookmarksPopover();
+}
+
+function applyReaderTypography() {
+  document.documentElement.style.setProperty('--reader-font-size', `${state.readerFontSize}px`);
+  const serifBtn = document.getElementById('reader-serif-toggle');
+  if (serifBtn) {
+    serifBtn.classList.toggle('active', state.readerSerifMode);
+  }
+  const bodyEl = document.querySelector('.reader-section-body');
+  if (bodyEl) {
+    bodyEl.classList.toggle('serif-mode', state.readerSerifMode);
+  }
+}
+
+function toggleBookmark(secId) {
+  const idx = state.bookmarks.indexOf(secId);
+  if (idx === -1) {
+    state.bookmarks.unshift(secId);
+    showToast('Section added to Bookmarks');
+  } else {
+    state.bookmarks.splice(idx, 1);
+    showToast('Removed from Bookmarks');
+  }
+  localStorage.setItem('goa-tracker-bookmarks', JSON.stringify(state.bookmarks));
+  renderBookmarksPopover();
+}
+
+function renderBookmarksPopover() {
+  const countBadge = document.getElementById('bookmarks-count-badge');
+  const listEl = document.getElementById('bookmarks-popover-list');
+  if (countBadge) {
+    countBadge.textContent = state.bookmarks.length;
+  }
+  if (!listEl) return;
+
+  if (state.bookmarks.length === 0) {
+    listEl.innerHTML = `<div style="padding: 18px 12px; text-align: center; font-size: 0.82rem; color: var(--text-muted);">No saved sections yet. Click the bookmark button while reading any section to pin it here.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = '';
+  state.bookmarks.forEach(secId => {
+    const sec = sectionsData.find(s => s.id === secId);
+    if (!sec) return;
+    const row = document.createElement('div');
+    row.className = 'bookmark-item-row';
+    row.innerHTML = `
+      <div class="bookmark-item-info">
+        <strong>Section ${sec.number}</strong>
+        <span>${escapeHtml(sec.title)}</span>
+      </div>
+      <button class="bookmark-remove-btn" title="Remove bookmark" aria-label="Remove bookmark">&times;</button>
+    `;
+    row.querySelector('.bookmark-item-info').addEventListener('click', () => {
+      document.getElementById('bookmarks-popover').style.display = 'none';
+      navigateToReaderSection(sec.id);
+    });
+    row.querySelector('.bookmark-remove-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleBookmark(sec.id);
+      if (state.activeTab === 'reader') renderActiveSectionContent();
+      if (state.activeTab === 'explorer') renderExplorerDetail();
+    });
+    listEl.appendChild(row);
+  });
+}
+
+function showToast(message) {
+  const toast = document.getElementById('app-toast');
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2200);
+}
+
 function updateDbStatusIndicator(isCustom, isFallback = false) {
   const dot = document.getElementById('db-status-dot');
   const text = document.getElementById('db-status-text');
   const resetBtn = document.getElementById('db-reset-btn');
-  
   if (!dot || !text || !resetBtn) return;
-  
+
   if (isCustom) {
     dot.className = 'status-dot status-custom';
     text.textContent = 'Using custom user-uploaded database (stored in browser)';
     resetBtn.style.display = 'inline-block';
   } else {
     dot.className = 'status-dot status-active';
-    if (isFallback) {
-      text.textContent = 'Using offline fallback';
-    } else {
-      text.textContent = 'Using default database (structure.json)';
-    }
+    text.textContent = isFallback ? 'Using offline fallback' : 'Using default system database (structure.json)';
     resetBtn.style.display = 'none';
   }
 }
 
-// Dynamic Section Generator for complete Act outline
-function generateMissingSections() {
-  // Database outline is pre-compiled. No dynamic placeholders needed.
-}
+// ==========================================
+// THEME MANAGEMENT
+// ==========================================
 
-function parseSecNumObject(numStr) {
-  const match = numStr.match(/^(\d+)(.*)$/);
-  if (!match) return { num: 999, suffix: '' };
-  return {
-    num: parseInt(match[1], 10),
-    suffix: match[2] || ''
-  };
-}
-
-// Theme Management
 function initTheme() {
   const savedTheme = localStorage.getItem('goa-tracker-theme');
   if (savedTheme) {
@@ -225,15 +314,15 @@ function applyTheme() {
   if (state.theme === 'light') {
     body.classList.remove('dark-theme');
     body.classList.add('light-theme');
-    btnText.textContent = 'Dark Mode';
-    sunIcon.style.display = 'none';
-    moonIcon.style.display = 'inline-block';
+    if (btnText) btnText.textContent = 'Dark Mode';
+    if (sunIcon) sunIcon.style.display = 'none';
+    if (moonIcon) moonIcon.style.display = 'inline-block';
   } else {
     body.classList.remove('light-theme');
     body.classList.add('dark-theme');
-    btnText.textContent = 'Light Mode';
-    sunIcon.style.display = 'inline-block';
-    moonIcon.style.display = 'none';
+    if (btnText) btnText.textContent = 'Light Mode';
+    if (sunIcon) sunIcon.style.display = 'inline-block';
+    if (moonIcon) moonIcon.style.display = 'none';
   }
   localStorage.setItem('goa-tracker-theme', state.theme);
 }
@@ -243,94 +332,149 @@ function toggleTheme() {
   applyTheme();
 }
 
-// Tab Switching
+// ==========================================
+// NAVIGATION & TAB SWITCHING
+// ==========================================
+
 function switchTab(tabId) {
   state.activeTab = tabId;
-  
-  // Dynamically inject the Search Results tab pane if it is missing from the HTML
-  if (tabId === 'search' && !document.getElementById('tab-search')) {
-    const viewport = document.querySelector('.content-viewport');
-    if (viewport) {
-      const tabSearch = document.createElement('section');
-      tabSearch.id = 'tab-search';
-      tabSearch.className = 'tab-pane';
-      tabSearch.style.overflowY = 'auto';
-      tabSearch.style.paddingBottom = '40px';
-      tabSearch.style.height = '100%';
-      tabSearch.innerHTML = `
-        <div class="card card-wide search-results-card" style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; width: 100%;">
-          <h3>Search Results</h3>
-          <p id="search-results-summary" style="font-size: 0.95rem; color: var(--text-secondary);">Enter a keyword in the sidebar search box to search the entire Act.</p>
-          <div class="search-results-list" id="search-results-output" style="display: flex; flex-direction: column; gap: 12px;">
-            <!-- Dynamically populated search matches -->
-          </div>
-        </div>
-      `;
-      viewport.appendChild(tabSearch);
-    }
-  }
-  
-  // Update nav buttons
+
   document.querySelectorAll('.nav-btn').forEach(btn => {
-    if (btn.getAttribute('data-tab') === tabId) {
-      btn.classList.add('active');
-    } else {
-      btn.classList.remove('active');
-    }
+    btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
   });
 
-  // Update tab panes
   document.querySelectorAll('.tab-pane').forEach(pane => {
-    if (pane.id === `tab-${tabId}`) {
-      pane.classList.add('active');
-    } else {
-      pane.classList.remove('active');
-    }
+    pane.classList.toggle('active', pane.id === `tab-${tabId}`);
   });
 
-  // Update Header title and sub-title
   const viewTitle = document.getElementById('current-view-title');
   const viewSubtitle = document.getElementById('current-view-subtitle');
 
   switch (tabId) {
     case 'dashboard':
       viewTitle.textContent = 'Dashboard Overview';
-      viewSubtitle.textContent = 'Goa Panchayat Raj Act, 1994 Consolidated Dashboard';
+      viewSubtitle.textContent = 'Consolidated overview of the Goa Panchayat Raj Act, 1994';
       break;
     case 'reader':
       viewTitle.textContent = 'Full Act Reader';
-      viewSubtitle.textContent = 'Read the consolidated Act continuously in its current form';
+      viewSubtitle.textContent = 'Filter, read, and bookmark consolidated provisions in their current form';
       break;
     case 'explorer':
       viewTitle.textContent = 'Act Explorer';
-      viewSubtitle.textContent = 'Browse chapters, view sections, and toggle history';
+      viewSubtitle.textContent = 'Inspect chapter hierarchy, historical versions, and amendment diffs';
       break;
     case 'timeline':
       viewTitle.textContent = 'Amendment Timeline';
-      viewSubtitle.textContent = 'Chronology of legislative amendments and bills';
+      viewSubtitle.textContent = 'Chronology of legislative Acts, Ordinances & Notifications (1994–2025)';
       break;
     case 'compare':
       viewTitle.textContent = 'Compare Engine';
-      viewSubtitle.textContent = 'Side-by-side and inline difference tracker';
+      viewSubtitle.textContent = 'Inline & side-by-side statutory diff analysis';
       break;
     case 'database':
       viewTitle.textContent = 'Manage Database';
       viewSubtitle.textContent = 'Export, backup, or import custom JSON databases';
       break;
     case 'search':
-      viewTitle.textContent = 'Search Results';
-      viewSubtitle.textContent = 'Contextual references for your keyword search';
+      viewTitle.textContent = 'Global Act Search';
+      viewSubtitle.textContent = 'Full-text contextual search across all 302 sections';
       break;
   }
 
-  // Perform render for specific views
   renderView(tabId);
 }
 
-// Setup Event Listeners
+function navigateToSection(sectionId) {
+  const section = sectionsData.find(s => s.id === sectionId);
+  if (!section) return;
+
+  state.selectedChapterId = section.chapterId;
+  state.selectedSectionId = sectionId;
+
+  if (section.amendedYears && section.amendedYears.length > 0) {
+    state.explorerBaseVersion = '1994';
+    state.explorerTargetVersion = 'Latest';
+    state.explorerDiffMode = false;
+
+    state.compareSectionId = sectionId;
+    state.compareVersionA = '1994';
+    state.compareVersionB = 'Latest';
+  }
+
+  switchTab('explorer');
+}
+
+function navigateToReaderSection(sectionId) {
+  const section = sectionsData.find(s => s.id === sectionId);
+  if (!section) return;
+  state.readerChapterFilter = section.chapterId;
+  state.readerActiveSecId = sectionId;
+  const chSelect = document.getElementById('reader-chapter-filter');
+  if (chSelect) chSelect.value = section.chapterId;
+  switchTab('reader');
+}
+
+function navigateToCompareSection(sectionId) {
+  state.compareSectionId = sectionId;
+  const section = sectionsData.find(s => s.id === sectionId);
+  if (section && section.amendedYears && section.amendedYears.length > 0) {
+    state.compareVersionA = '1994';
+    state.compareVersionB = 'Latest';
+  }
+  updateCompareVersionSelectors();
+  switchTab('compare');
+}
+
+// ==========================================
+// EVENT LISTENERS
+// ==========================================
+
 function setupEventListeners() {
-  // Theme Toggle
+  // Brand Logo -> Dashboard
+  const brandTrigger = document.getElementById('brand-home-trigger');
+  if (brandTrigger) {
+    brandTrigger.addEventListener('click', () => switchTab('dashboard'));
+    brandTrigger.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        switchTab('dashboard');
+      }
+    });
+  }
+
+  // Theme Toggle (Sidebar + Header mobile button)
   document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+  const headerThemeBtn = document.getElementById('header-theme-btn');
+  if (headerThemeBtn) {
+    headerThemeBtn.addEventListener('click', toggleTheme);
+  }
+
+  // Bookmarks Popover
+  const bmToggle = document.getElementById('bookmarks-toggle-btn');
+  const bmPopover = document.getElementById('bookmarks-popover');
+  const bmClearAll = document.getElementById('bookmarks-clear-all');
+  if (bmToggle && bmPopover) {
+    bmToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const visible = bmPopover.style.display === 'block';
+      bmPopover.style.display = visible ? 'none' : 'block';
+    });
+    document.addEventListener('click', (e) => {
+      if (!bmPopover.contains(e.target) && e.target !== bmToggle) {
+        bmPopover.style.display = 'none';
+      }
+    });
+  }
+  if (bmClearAll) {
+    bmClearAll.addEventListener('click', () => {
+      state.bookmarks = [];
+      localStorage.setItem('goa-tracker-bookmarks', '[]');
+      renderBookmarksPopover();
+      if (state.activeTab === 'reader') renderActiveSectionContent();
+      if (state.activeTab === 'explorer') renderExplorerDetail();
+      showToast('All bookmarks cleared');
+    });
+  }
 
   // Tab Navigation
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -339,7 +483,42 @@ function setupEventListeners() {
     });
   });
 
-  // Secret keyboard shortcut (Ctrl + Alt + D) to toggle Admin Database Manager
+  // Dashboard Hero & Actions
+  const heroReadBtn = document.getElementById('hero-start-reading-btn');
+  if (heroReadBtn) heroReadBtn.addEventListener('click', () => switchTab('reader'));
+
+  const heroCompareBtn = document.getElementById('hero-compare-btn');
+  if (heroCompareBtn) heroCompareBtn.addEventListener('click', () => switchTab('compare'));
+
+  const dashTimelineBtn = document.getElementById('dash-view-timeline-btn');
+  if (dashTimelineBtn) dashTimelineBtn.addEventListener('click', () => switchTab('timeline'));
+
+  const dashExplorerBtn = document.getElementById('dash-browse-explorer-btn');
+  if (dashExplorerBtn) dashExplorerBtn.addEventListener('click', () => switchTab('explorer'));
+
+  document.querySelectorAll('.topic-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const q = chip.getAttribute('data-search-jump') || '';
+      const searchInput = document.getElementById('global-search-input');
+      if (searchInput) {
+        searchInput.value = q;
+        document.getElementById('search-clear-btn').style.display = 'block';
+        const hint = document.getElementById('search-kbd-hint');
+        if (hint) hint.style.display = 'none';
+      }
+      state.globalSearchQuery = q.toLowerCase();
+      switchTab('search');
+    });
+  });
+
+  document.querySelectorAll('.flow-node').forEach(node => {
+    node.addEventListener('click', () => {
+      const secId = node.getAttribute('data-sec-id');
+      if (secId) navigateToSection(secId);
+    });
+  });
+
+  // Keyboard shortcuts: Ctrl+Alt+D for Admin DB, '/' to focus search, Left/Right in Reader
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.altKey && (e.code === 'KeyD' || e.keyCode === 68 || e.key.toLowerCase() === 'd')) {
       e.preventDefault();
@@ -347,9 +526,26 @@ function setupEventListeners() {
       if (dbContainer) {
         const isHidden = dbContainer.style.display === 'none';
         dbContainer.style.display = isHidden ? 'block' : 'none';
-        if (isHidden) {
-          switchTab('database');
-        }
+        if (isHidden) switchTab('database');
+      }
+      return;
+    }
+
+    const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+    const isTyping = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
+
+    if (!isTyping && e.key === '/') {
+      e.preventDefault();
+      const gs = document.getElementById('global-search-input');
+      if (gs) gs.focus();
+      return;
+    }
+
+    if (!isTyping && state.activeTab === 'reader') {
+      if (e.key === 'ArrowRight') {
+        stepReaderSection(1);
+      } else if (e.key === 'ArrowLeft') {
+        stepReaderSection(-1);
       }
     }
   });
@@ -357,39 +553,32 @@ function setupEventListeners() {
   // Global Search Input
   const searchInput = document.getElementById('global-search-input');
   const searchClear = document.getElementById('search-clear-btn');
-  
-  searchInput.addEventListener('keyup', (e) => {
+  const searchKbdHint = document.getElementById('search-kbd-hint');
+
+  searchInput.addEventListener('input', (e) => {
     state.globalSearchQuery = e.target.value.toLowerCase().trim();
-    if (state.globalSearchQuery.length > 0) {
-      searchClear.style.display = 'block';
-    } else {
-      searchClear.style.display = 'none';
-    }
-    
-    // Dynamically filter sections in whichever tab is currently active
+    const hasVal = state.globalSearchQuery.length > 0;
+    searchClear.style.display = hasVal ? 'block' : 'none';
+    if (searchKbdHint) searchKbdHint.style.display = hasVal ? 'none' : 'inline-block';
+
     if (state.activeTab === 'explorer') {
       renderExplorerTOC();
     } else if (state.activeTab === 'reader') {
       state.readerSearchQuery = state.globalSearchQuery;
-      const readerSearchInput = document.getElementById('reader-search-input');
-      if (readerSearchInput) readerSearchInput.value = e.target.value;
+      const rSearch = document.getElementById('reader-search-input');
+      if (rSearch) rSearch.value = e.target.value;
       renderFullActReader();
     } else if (state.activeTab === 'search') {
       renderSearchResults();
-    } else {
-      // For other tabs (like Dashboard), switch to the search results tab if query is 3+ chars
-      if (state.globalSearchQuery.length >= 3) {
-        switchTab('search');
-      } else {
-        renderView(state.activeTab);
-      }
+    } else if (state.globalSearchQuery.length >= 3) {
+      switchTab('search');
     }
   });
 
   searchInput.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      state.globalSearchQuery = searchInput.value.trim();
+      state.globalSearchQuery = searchInput.value.toLowerCase().trim();
       if (state.globalSearchQuery.length > 0) {
         switchTab('search');
       }
@@ -400,6 +589,7 @@ function setupEventListeners() {
     searchInput.value = '';
     state.globalSearchQuery = '';
     searchClear.style.display = 'none';
+    if (searchKbdHint) searchKbdHint.style.display = 'inline-block';
     if (state.activeTab === 'search') {
       switchTab('dashboard');
     } else {
@@ -407,12 +597,20 @@ function setupEventListeners() {
     }
   });
 
-  // Reader Toolbar Filters
+  // Reader Toolbar Filters & Controls
   const rSearch = document.getElementById('reader-search-input');
-  rSearch.addEventListener('keyup', (e) => {
+  rSearch.addEventListener('input', (e) => {
     state.readerSearchQuery = e.target.value.toLowerCase().trim();
     renderFullActReader();
   });
+
+  const rChapterSelect = document.getElementById('reader-chapter-filter');
+  if (rChapterSelect) {
+    rChapterSelect.addEventListener('change', (e) => {
+      state.readerChapterFilter = e.target.value;
+      renderFullActReader();
+    });
+  }
 
   document.getElementById('filter-show-vp').addEventListener('change', (e) => {
     state.readerShowVp = e.target.checked;
@@ -424,15 +622,34 @@ function setupEventListeners() {
     renderFullActReader();
   });
 
-  // Dashboard Quick Links
-  document.querySelectorAll('.quick-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const secId = btn.getAttribute('data-sec-id');
-      navigateToSection(secId);
+  const amendedOnlyEl = document.getElementById('filter-amended-only');
+  if (amendedOnlyEl) {
+    amendedOnlyEl.addEventListener('change', (e) => {
+      state.readerAmendedOnly = e.target.checked;
+      renderFullActReader();
     });
+  }
+
+  // Reader Typography Controls
+  document.getElementById('reader-font-dec').addEventListener('click', () => {
+    state.readerFontSize = Math.max(13, state.readerFontSize - 1);
+    localStorage.setItem('goa-reader-font-size', state.readerFontSize.toString());
+    applyReaderTypography();
   });
 
-  // Compare Engine Selection Changes
+  document.getElementById('reader-font-inc').addEventListener('click', () => {
+    state.readerFontSize = Math.min(22, state.readerFontSize + 1);
+    localStorage.setItem('goa-reader-font-size', state.readerFontSize.toString());
+    applyReaderTypography();
+  });
+
+  document.getElementById('reader-serif-toggle').addEventListener('click', () => {
+    state.readerSerifMode = !state.readerSerifMode;
+    localStorage.setItem('goa-reader-serif', state.readerSerifMode.toString());
+    applyReaderTypography();
+  });
+
+  // Compare Engine Controls
   document.getElementById('compare-section-select').addEventListener('change', (e) => {
     state.compareSectionId = e.target.value;
     updateCompareVersionSelectors();
@@ -454,74 +671,56 @@ function setupEventListeners() {
     renderCompareEngine();
   });
 
-  // Database Manager Export (Compiles sliced sections in parallel before downloading)
+  // Database Export
   document.getElementById('db-export-btn').addEventListener('click', async () => {
     const btn = document.getElementById('db-export-btn');
     const originalText = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '<strong>Compiling database...</strong>';
-    
+
     try {
-      const fetchPromises = sectionsData.map(s => loadSectionDetails(s.id));
-      await Promise.all(fetchPromises);
-      
-      const dataToExport = {
-        timeline: timelineData,
-        chapters: chaptersData,
-        sections: sectionsData
-      };
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport, null, 2));
+      await Promise.all(sectionsData.map(s => loadSectionDetails(s.id)));
+      const dataToExport = { timeline: timelineData, chapters: chaptersData, sections: sectionsData };
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(dataToExport, null, 2));
       const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", "goa_panchayat_act_db.json");
+      downloadAnchor.setAttribute('href', dataStr);
+      downloadAnchor.setAttribute('download', 'goa_panchayat_act_db.json');
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
     } catch (e) {
-      console.error("Failed to compile database for export:", e);
-      alert("Error compiling database: " + e.message);
+      console.error('Failed to compile database for export:', e);
+      alert('Error compiling database: ' + e.message);
     } finally {
       btn.disabled = false;
       btn.innerHTML = originalText;
     }
   });
 
-  // Database Manager Import Click
+  // Database Import
   const dropzone = document.getElementById('db-upload-dropzone');
   const fileInput = document.getElementById('db-file-input');
-  
-  dropzone.addEventListener('click', () => {
-    fileInput.click();
-  });
 
-  // Database File Upload Change
+  dropzone.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (file) handleDatabaseUpload(file);
   });
 
-  // Drag and Drop
   dropzone.addEventListener('dragover', (e) => {
     e.preventDefault();
     dropzone.classList.add('dragover');
   });
-
-  dropzone.addEventListener('dragleave', () => {
-    dropzone.classList.remove('dragover');
-  });
-
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
   dropzone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropzone.classList.remove('dragover');
     const file = e.dataTransfer.files[0];
-    if (file) {
-      handleDatabaseUpload(file);
-    }
+    if (file) handleDatabaseUpload(file);
   });
 
-  // Database Reset
   document.getElementById('db-reset-btn').addEventListener('click', () => {
-    if (confirm("Are you sure you want to reset the database to default? Any custom uploaded files will be cleared.")) {
+    if (confirm('Are you sure you want to reset the database to default? Any custom uploaded files will be cleared.')) {
       localStorage.removeItem('goa-panchayat-db');
       window.location.reload();
     }
@@ -534,63 +733,30 @@ function handleDatabaseUpload(file) {
     try {
       const db = JSON.parse(e.target.result);
       if (!db.timeline || !db.chapters || !db.sections) {
-        throw new Error("Invalid database schema. Missing timeline, chapters, or sections.");
+        throw new Error('Invalid database schema. Missing timeline, chapters, or sections.');
       }
-      
-      // Save to localStorage
       localStorage.setItem('goa-panchayat-db', JSON.stringify(db));
-      localStorage.setItem('goa-panchayat-db-version', '1.1.0');
-      alert("Database imported successfully! Reloading application...");
+      localStorage.setItem('goa-panchayat-db-version', '1.2.0');
+      alert('Database imported successfully! Reloading application...');
       window.location.reload();
     } catch (err) {
-      alert("Failed to import database: " + err.message);
+      alert('Failed to import database: ' + err.message);
     }
   };
   reader.readAsText(file);
 }
 
-// Navigation Helper
-function navigateToSection(sectionId) {
-  const section = sectionsData.find(s => s.id === sectionId);
-  if (!section) return;
+// ==========================================
+// VIEW RENDERING ORCHESTRATION
+// ==========================================
 
-  // Set the selected chapter to section's parent chapter
-  state.selectedChapterId = section.chapterId;
-  state.selectedSectionId = sectionId;
-
-  // If section has amendments, configure default compare states
-  if (section.amendedYears.length > 0) {
-    state.explorerBaseVersion = '1994';
-    state.explorerTargetVersion = 'Latest';
-    state.explorerDiffMode = false;
-    
-    state.compareSectionId = sectionId;
-    state.compareVersionA = '1994';
-    state.compareVersionB = 'Latest';
-  }
-
-  switchTab('explorer');
-}
-
-// Navigation Helper for Compare Engine Specifically
-function navigateToCompareSection(sectionId) {
-  state.compareSectionId = sectionId;
-  const section = sectionsData.find(s => s.id === sectionId);
-  if (section && section.amendedYears.length > 0) {
-    state.compareVersionA = '1994';
-    state.compareVersionB = 'Latest';
-  }
-  updateCompareVersionSelectors();
-  switchTab('compare');
-}
-
-// Render Handler based on Active Tab
 function renderAll() {
   renderDashboard();
   renderFullActReader();
   renderExplorerTOC();
   renderExplorerDetail();
   renderTimeline();
+  updateCompareVersionSelectors();
   renderCompareEngine();
 }
 
@@ -619,54 +785,107 @@ function renderView(viewId) {
   }
 }
 
-// 1. Render Dashboard
+// ==========================================
+// 1. DASHBOARD VIEW
+// ==========================================
+
 function renderDashboard() {
-  // Update stats counters
   document.getElementById('stat-chapters').textContent = chaptersData.length;
   document.getElementById('stat-sections').textContent = sectionsData.length;
-  
-  const totalAmendments = timelineData.length - 1; // Subtract base 1994 enactment
-  document.getElementById('stat-amendments').textContent = totalAmendments;
-  
-  const latestAct = timelineData[timelineData.length - 1];
-  document.getElementById('stat-latest-year').textContent = latestAct.year;
 
-  // Wires up quick-access items
+  const totalAmendments = Math.max(0, timelineData.length - 1);
+  document.getElementById('stat-amendments').textContent = totalAmendments;
+
+  const latestAct = timelineData[timelineData.length - 1];
+  if (latestAct) {
+    document.getElementById('stat-latest-year').textContent = latestAct.year;
+  }
+
+  // Render Recent Legislative Updates dynamically from timelineData
+  const updatesContainer = document.getElementById('recent-updates-list');
+  if (updatesContainer && timelineData.length > 0) {
+    const recentItems = timelineData.slice(-3).reverse();
+    updatesContainer.innerHTML = recentItems.map((item, idx) => {
+      const timelineIdx = timelineData.length - 1 - idx;
+      const badgeClass = idx === 0 ? 'badge-amber' : (idx === 1 ? 'badge-success' : 'badge-primary');
+      const shortAct = item.actNumber.length > 34 ? item.actNumber.slice(0, 34) + '…' : item.actNumber;
+      return `
+        <div class="update-item" data-timeline-idx="${timelineIdx}" role="button" tabindex="0">
+          <div class="update-item-top">
+            <span class="badge ${badgeClass}">${escapeHtml(shortAct)}</span>
+            <span class="update-item-date">${escapeHtml(item.date)}</span>
+          </div>
+          <h4>${escapeHtml(item.title)}</h4>
+          <p>${escapeHtml((item.keyChanges && item.keyChanges[0]) || item.description)}</p>
+        </div>
+      `;
+    }).join('');
+
+    updatesContainer.querySelectorAll('.update-item').forEach(card => {
+      card.addEventListener('click', () => {
+        state.selectedTimelineIndex = parseInt(card.getAttribute('data-timeline-idx'), 10) || 0;
+        switchTab('timeline');
+      });
+    });
+  }
+
+  // Wire Quick Access Section buttons cleanly
   document.querySelectorAll('.quick-btn').forEach(btn => {
-    // Clone to remove old listeners and prevent duplicates
+    if (btn.id === 'db-export-btn') return;
     const newBtn = btn.cloneNode(true);
     btn.parentNode.replaceChild(newBtn, btn);
     newBtn.addEventListener('click', () => {
       const secId = newBtn.getAttribute('data-sec-id');
-      navigateToSection(secId);
+      if (secId) navigateToSection(secId);
     });
   });
 }
 
-// Helper to escape regex special characters
-function escapeRegExp(string) {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// ==========================================
+// 2. FULL ACT READER VIEW
+// ==========================================
+
+function stepReaderSection(delta) {
+  const list = state.readerMatchedList || [];
+  if (list.length === 0) return;
+  const idx = list.findIndex(s => s.id === state.readerActiveSecId);
+  const nextIdx = idx === -1 ? 0 : idx + delta;
+  if (nextIdx >= 0 && nextIdx < list.length) {
+    state.readerActiveSecId = list[nextIdx].id;
+    const navSidebar = document.getElementById('reader-nav-sidebar');
+    if (navSidebar) {
+      navSidebar.querySelectorAll('.reader-nav-item').forEach(el => {
+        const isActive = el.getAttribute('data-nav-sec-id') === state.readerActiveSecId;
+        el.classList.toggle('active', isActive);
+        if (isActive) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    }
+    renderActiveSectionContent();
+  }
 }
 
-// 2. Render Full Act Reader (Lazy-loads search index for full-text reader display)
 async function renderFullActReader() {
   const container = document.getElementById('full-act-text-container');
+  const chSelect = document.getElementById('reader-chapter-filter');
   if (!container) return;
+
+  // Populate Chapter filter dropdown once
+  if (chSelect && chSelect.options.length <= 1 && chaptersData.length > 0) {
+    chSelect.innerHTML = `<option value="all">All Chapters (${chaptersData.length})</option>` +
+      chaptersData.map(c => `<option value="${c.id}" ${state.readerChapterFilter === c.id ? 'selected' : ''}>${escapeHtml(c.title)}</option>`).join('');
+  }
 
   if (!searchIndexData) {
     container.innerHTML = `
       <div class="no-selection-placeholder">
         <div class="loading-spinner"></div>
-        <p style="margin-top: 10px;">Loading Act reader content...</p>
+        <p>Loading consolidated Act index...</p>
       </div>
     `;
     try {
-      const response = await fetch('data/search_index.json?v=1.1.0');
-      if (response.ok) {
-        searchIndexData = await response.json();
-      }
+      await ensureSearchIndexLoaded();
     } catch (e) {
-      console.error("Failed to load search index:", e);
+      console.error('Failed to load search index:', e);
       container.innerHTML = `
         <div class="no-selection-placeholder">
           <p style="color: var(--del-color);">Error loading Act content. Please check your connection.</p>
@@ -676,55 +895,63 @@ async function renderFullActReader() {
     }
   }
 
-  container.innerHTML = '';
   const allMatchedSections = [];
 
   chaptersData.forEach(chapter => {
+    if (state.readerChapterFilter !== 'all' && chapter.id !== state.readerChapterFilter) return;
+
     let chapterSections = sectionsData.filter(s => s.chapterId === chapter.id);
 
-    // Apply Tier filters
     chapterSections = chapterSections.filter(s => {
       if (s.tier === 'Village Panchayat' && !state.readerShowVp) return false;
       if (s.tier === 'Zilla Panchayat' && !state.readerShowZp) return false;
+      if (state.readerAmendedOnly && (!s.amendedYears || s.amendedYears.length === 0)) return false;
       return true;
     });
 
-    // Apply Search filter
     if (state.readerSearchQuery.length > 0) {
       chapterSections = chapterSections.filter(s => {
         const titleMatch = s.title.toLowerCase().includes(state.readerSearchQuery);
         const numMatch = s.number.toLowerCase().includes(state.readerSearchQuery);
-        const bodyText = searchIndexData[s.id] || '';
+        const bodyText = (searchIndexData && searchIndexData[s.id]) || '';
         const textMatch = bodyText.toLowerCase().includes(state.readerSearchQuery);
         return titleMatch || numMatch || textMatch;
       });
     }
 
-    chapterSections.forEach(sec => {
-      allMatchedSections.push(sec);
-    });
+    chapterSections.forEach(sec => allMatchedSections.push(sec));
   });
 
-  // Decide active section ID
+  state.readerMatchedList = allMatchedSections;
+
+  const countPill = document.getElementById('reader-match-count');
+  if (countPill) countPill.textContent = allMatchedSections.length;
+
+  const navSummary = document.getElementById('reader-nav-summary');
+  if (navSummary) navSummary.textContent = `${allMatchedSections.length} shown`;
+
   if (!state.readerActiveSecId || !allMatchedSections.some(s => s.id === state.readerActiveSecId)) {
     state.readerActiveSecId = allMatchedSections[0]?.id || null;
   }
 
-  // Populate navigation sidebar
   const navSidebar = document.getElementById('reader-nav-sidebar');
   if (navSidebar) {
     navSidebar.innerHTML = '';
     if (allMatchedSections.length === 0) {
-      navSidebar.innerHTML = `<div style="font-size: 0.75rem; color: var(--text-muted); text-align: center; padding: 20px; width: 100%;">No sections found</div>`;
+      navSidebar.innerHTML = `<div style="font-size: 0.8rem; color: var(--text-muted); text-align: center; padding: 24px 12px;">No matching sections found.</div>`;
     } else {
       allMatchedSections.forEach((sec) => {
+        const isAmended = sec.amendedYears && sec.amendedYears.length > 0;
         const item = document.createElement('button');
         item.className = 'reader-nav-item';
         if (sec.id === state.readerActiveSecId) item.classList.add('active');
         item.setAttribute('data-nav-sec-id', sec.id);
         item.innerHTML = `
-          <strong>Sec ${sec.number}</strong>
-          <span>${sec.title}</span>
+          <div class="reader-nav-item-top">
+            <strong>Sec ${sec.number}</strong>
+            ${isAmended ? '<span class="nav-amended-dot" title="Amended section"></span>' : ''}
+          </div>
+          <span>${escapeHtml(sec.title)}</span>
         `;
         item.addEventListener('click', () => {
           state.readerActiveSecId = sec.id;
@@ -737,7 +964,6 @@ async function renderFullActReader() {
     }
   }
 
-  // Render content of active section
   renderActiveSectionContent();
 }
 
@@ -749,7 +975,8 @@ function renderActiveSectionContent() {
   if (!activeSec) {
     container.innerHTML = `
       <div class="no-selection-placeholder">
-        <p>No section selected or matches found.</p>
+        <svg viewBox="0 0 24 24" width="44" height="44"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+        <p>No section matches the active filters. Try clearing your search or enabling additional tiers.</p>
       </div>
     `;
     return;
@@ -757,84 +984,121 @@ function renderActiveSectionContent() {
 
   const chapter = chaptersData.find(c => c.id === activeSec.chapterId);
   const chapterTitle = chapter ? chapter.title : '';
-  
-  const hasAmendments = activeSec.amendedYears.length > 0;
+  const hasAmendments = activeSec.amendedYears && activeSec.amendedYears.length > 0;
   const tierClass = activeSec.tier === 'General' ? 'general' : (activeSec.tier === 'Village Panchayat' ? 'vp' : 'zp');
-  
-  let badgeHtml = `<span class="badge badge-tier-${tierClass}">${activeSec.tier}</span>`;
-  let ctaHtml = '';
+  const isBookmarked = state.bookmarks.includes(activeSec.id);
 
+  const rawText = (searchIndexData && searchIndexData[activeSec.id]) || '';
+  const bodyHtml = formatLegalText(rawText);
+
+  const list = state.readerMatchedList || [];
+  const currentIndex = list.findIndex(s => s.id === activeSec.id);
+  const prevSec = currentIndex > 0 ? list[currentIndex - 1] : null;
+  const nextSec = currentIndex >= 0 && currentIndex < list.length - 1 ? list[currentIndex + 1] : null;
+
+  let ctaHtml = '';
   if (hasAmendments) {
     const lastYear = activeSec.amendedYears[activeSec.amendedYears.length - 1];
-    ctaHtml = `<button class="cta-amended-badge" data-sec-id="${activeSec.id}">Amended (${lastYear}) - View History</button>`;
+    ctaHtml = `<button class="cta-amended-badge" data-sec-id="${activeSec.id}">Amended (${lastYear}) &bull; Compare Diff</button>`;
   }
 
-  // Format legal body text
-  let bodyText = formatLegalText(searchIndexData[activeSec.id] || '');
-
   container.innerHTML = `
-    <div class="reader-chapter-block" style="margin-bottom: 24px; width: 100%;">
-      <h2 style="font-size: 1.1rem; color: var(--accent-light); margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">
-        ${chapterTitle}
-      </h2>
-    </div>
-    
-    <div class="reader-section-item" id="reader-sec-${activeSec.id}" style="width: 100%;">
+    <div class="reader-article-inner">
+      <div class="reader-chapter-eyebrow">${escapeHtml(chapterTitle)}</div>
+
       <div class="reader-section-header">
-        <h3 class="reader-section-title"><strong>Section ${activeSec.number}</strong> ${activeSec.title}</h3>
+        <h3 class="reader-section-title"><strong>Section ${escapeHtml(activeSec.number)}</strong>${escapeHtml(activeSec.title)}</h3>
         <div class="reader-section-meta">
-          ${badgeHtml}
+          <span class="badge badge-tier-${tierClass}">${escapeHtml(activeSec.tier)}</span>
           ${ctaHtml}
+          <button type="button" class="section-action-btn ${isBookmarked ? 'bookmarked' : ''}" id="reader-bookmark-btn" title="${isBookmarked ? 'Remove Bookmark' : 'Bookmark Section'}">
+            <svg viewBox="0 0 24 24" width="14" height="14"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+            <span>${isBookmarked ? 'Saved' : 'Save'}</span>
+          </button>
+          <button type="button" class="section-action-btn" id="reader-copy-btn" title="Copy section text">
+            <svg viewBox="0 0 24 24" width="14" height="14"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+            <span>Copy</span>
+          </button>
         </div>
       </div>
-      <div class="reader-section-body">${bodyText}</div>
+
+      <div class="reader-section-body ${state.readerSerifMode ? 'serif-mode' : ''}">${bodyHtml}</div>
+
+      <div class="reader-pager-bar">
+        <button type="button" class="pager-btn" id="reader-prev-btn" ${prevSec ? '' : 'disabled'}>
+          <span>&larr; ${prevSec ? `Sec ${prevSec.number}: ${escapeHtml(prevSec.title)}` : 'Start of view'}</span>
+        </button>
+        <button type="button" class="pager-btn" id="reader-next-btn" ${nextSec ? '' : 'disabled'}>
+          <span>${nextSec ? `Sec ${nextSec.number}: ${escapeHtml(nextSec.title)}` : 'End of view'} &rarr;</span>
+        </button>
+      </div>
     </div>
   `;
 
-  // Highlight search query
+  container.scrollTop = 0;
+
   if (state.readerSearchQuery.length >= 3) {
-    highlightSearchQueryInElement(container, state.readerSearchQuery);
+    highlightSearchQueryInElement(container.querySelector('.reader-section-body'), state.readerSearchQuery);
   }
 
-  // Add click listener to CTA badge
   const ctaBtn = container.querySelector('.cta-amended-badge');
   if (ctaBtn) {
-    ctaBtn.addEventListener('click', (e) => {
-      const secId = e.target.getAttribute('data-sec-id');
-      navigateToCompareSection(secId);
+    ctaBtn.addEventListener('click', () => navigateToCompareSection(activeSec.id));
+  }
+
+  const bmBtn = document.getElementById('reader-bookmark-btn');
+  if (bmBtn) {
+    bmBtn.addEventListener('click', () => {
+      toggleBookmark(activeSec.id);
+      renderActiveSectionContent();
     });
   }
+
+  const copyBtn = document.getElementById('reader-copy-btn');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(`Section ${activeSec.number}: ${activeSec.title}\n\n${rawText}`);
+        showToast(`Copied Section ${activeSec.number} to clipboard`);
+      } catch {
+        showToast('Clipboard copy unavailable');
+      }
+    });
+  }
+
+  const prevBtn = document.getElementById('reader-prev-btn');
+  const nextBtn = document.getElementById('reader-next-btn');
+  if (prevBtn && prevSec) prevBtn.addEventListener('click', () => stepReaderSection(-1));
+  if (nextBtn && nextSec) nextBtn.addEventListener('click', () => stepReaderSection(1));
 }
 
-// 3. Render Explorer Sidebar Table of Contents
+// ==========================================
+// 3. ACT EXPLORER VIEW
+// ==========================================
+
 function renderExplorerTOC() {
   const chapterSelect = document.getElementById('chapter-select');
   const tocList = document.getElementById('explorer-toc-list');
-  
-  // Populate chapter dropdown if empty
+  if (!chapterSelect || !tocList) return;
+
   if (chapterSelect.options.length === 0) {
-    chapterSelect.innerHTML = chaptersData.map(chap => 
-      `<option value="${chap.id}" ${state.selectedChapterId === chap.id ? 'selected' : ''}>${chap.title}</option>`
+    chapterSelect.innerHTML = chaptersData.map(chap =>
+      `<option value="${chap.id}" ${state.selectedChapterId === chap.id ? 'selected' : ''}>${escapeHtml(chap.title)}</option>`
     ).join('');
-    
-    // Add change listener
+
     chapterSelect.addEventListener('change', (e) => {
       state.selectedChapterId = e.target.value;
       renderExplorerTOC();
     });
   } else {
-    // Sync dropdown with state
     chapterSelect.value = state.selectedChapterId;
   }
 
   tocList.innerHTML = '';
 
-  // Get sections for selected chapter
   let chapterSections = sectionsData.filter(s => s.chapterId === state.selectedChapterId);
 
-  // Apply global sidebar search query
   if (state.globalSearchQuery.length > 0) {
-    // If search is active, show matches from ALL chapters
     chapterSections = sectionsData.filter(s => {
       const titleMatch = s.title.toLowerCase().includes(state.globalSearchQuery);
       const numMatch = s.number.toLowerCase().includes(state.globalSearchQuery);
@@ -849,60 +1113,57 @@ function renderExplorerTOC() {
 
   if (chapterSections.length === 0) {
     tocList.innerHTML = `
-      <div class="no-selection-placeholder" style="padding: 24px; font-size: 0.88rem; text-align: center;">
+      <div class="no-selection-placeholder" style="padding: 24px; font-size: 0.85rem;">
         <p>No matching sections found.</p>
       </div>
     `;
     return;
   }
 
-  // Render flat list of section buttons
   chapterSections.forEach(sec => {
+    const isAmended = sec.amendedYears && sec.amendedYears.length > 0;
     const secBtn = document.createElement('button');
     secBtn.className = `toc-sec-btn ${state.selectedSectionId === sec.id ? 'active' : ''}`;
-    secBtn.style.padding = '12px 14px';
-    secBtn.style.marginBottom = '6px';
-    secBtn.style.border = '1px solid var(--border-color)';
-    secBtn.style.backgroundColor = 'var(--bg-tertiary)';
-    secBtn.style.flexDirection = 'column';
-    secBtn.style.alignItems = 'stretch';
-    secBtn.style.gap = '2px';
-    
     secBtn.innerHTML = `
-      <strong style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent-light);">Section ${sec.number}</strong>
-      <span style="font-size: 0.84rem; font-weight: 500; color: var(--text-primary); line-height: 1.35;">${sec.title}</span>
+      <div class="toc-sec-btn-top">
+        <strong>Section ${escapeHtml(sec.number)}</strong>
+        ${isAmended ? '<span class="nav-amended-dot" title="Amended section"></span>' : ''}
+      </div>
+      <span>${escapeHtml(sec.title)}</span>
     `;
-    
+
     secBtn.addEventListener('click', () => {
       state.selectedSectionId = sec.id;
       renderExplorerDetail();
-      // Remove active class from previous
       tocList.querySelectorAll('.toc-sec-btn').forEach(btn => btn.classList.remove('active'));
       secBtn.classList.add('active');
     });
-    
+
     tocList.appendChild(secBtn);
+    if (state.selectedSectionId === sec.id) {
+      setTimeout(() => secBtn.scrollIntoView({ block: 'nearest' }), 0);
+    }
   });
 }
 
-// 4. Render Explorer Section Details Workspace (Lazy-loads details before rendering)
 async function renderExplorerDetail() {
   const panel = document.getElementById('explorer-content-panel');
+  if (!panel) return;
+
   if (!state.selectedSectionId) {
     panel.innerHTML = `
       <div class="no-selection-placeholder">
         <svg viewBox="0 0 24 24" width="48" height="48"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-        <p>Select a section from the Chapter Table of Contents to begin tracking its amendment history.</p>
+        <p>Select a section from the Chapter Table of Contents to inspect its text and amendment history.</p>
       </div>
     `;
     return;
   }
 
-  // Show a loading skeleton
   panel.innerHTML = `
     <div class="no-selection-placeholder">
       <div class="loading-spinner"></div>
-      <p style="margin-top: 10px;">Loading section text...</p>
+      <p>Loading section text...</p>
     </div>
   `;
 
@@ -916,13 +1177,11 @@ async function renderExplorerDetail() {
     return;
   }
 
-  const hasAmendments = section.amendedYears.length > 0;
+  const hasAmendments = section.amendedYears && section.amendedYears.length > 0;
   const tierClass = section.tier === 'General' ? 'general' : (section.tier === 'Village Panchayat' ? 'vp' : 'zp');
+  const isBookmarked = state.bookmarks.includes(section.id);
 
-  // Setup Version Options list
-  const availableVersions = Object.keys(section.versions || {}); // E.g. ['1994', '2001', 'Latest']
-  
-  // Sort available versions chronologically: numeric years first ascending, then 'Latest'
+  const availableVersions = Object.keys(section.versions || {});
   availableVersions.sort((a, b) => {
     if (a === 'Latest') return 1;
     if (b === 'Latest') return -1;
@@ -932,20 +1191,19 @@ async function renderExplorerDetail() {
   if (availableVersions.length === 0) {
     panel.innerHTML = `
       <div class="section-view-header">
-        <h2><strong>Section ${section.number}</strong> ${section.title}</h2>
+        <h2><strong>Section ${escapeHtml(section.number)}</strong>${escapeHtml(section.title)}</h2>
         <div class="section-meta-row">
-          <span class="badge badge-tier-${tierClass}">${section.tier}</span>
+          <span class="badge badge-tier-${tierClass}">${escapeHtml(section.tier)}</span>
           <span class="badge badge-outline">Unamended (Original Form)</span>
         </div>
       </div>
-      <div class="no-selection-placeholder" style="padding: 40px; text-align: center; color: var(--text-muted);">
-        <p>No content has been compiled for Section ${section.number} yet.</p>
+      <div class="no-selection-placeholder">
+        <p>No content has been compiled for Section ${escapeHtml(section.number)} yet.</p>
       </div>
     `;
     return;
   }
-  
-  // Ensure selection values match available versions
+
   if (!availableVersions.includes(state.explorerBaseVersion)) {
     state.explorerBaseVersion = state.explorerDiffMode ? availableVersions[0] : (availableVersions.includes('Latest') ? 'Latest' : availableVersions[availableVersions.length - 1]);
   }
@@ -953,21 +1211,26 @@ async function renderExplorerDetail() {
     state.explorerTargetVersion = availableVersions.includes('Latest') ? 'Latest' : availableVersions[availableVersions.length - 1];
   }
 
-  let optionsBaseHtml = '';
-  let optionsTargetHtml = '';
-  availableVersions.forEach(v => {
-    optionsBaseHtml += `<option value="${v}" ${state.explorerBaseVersion === v ? 'selected' : ''}>Version ${v}</option>`;
-    optionsTargetHtml += `<option value="${v}" ${state.explorerTargetVersion === v ? 'selected' : ''}>Version ${v}</option>`;
-  });
+  const optionsBaseHtml = availableVersions.map(v =>
+    `<option value="${v}" ${state.explorerBaseVersion === v ? 'selected' : ''}>Version ${v}</option>`
+  ).join('');
+  const optionsTargetHtml = availableVersions.map(v =>
+    `<option value="${v}" ${state.explorerTargetVersion === v ? 'selected' : ''}>Version ${v}</option>`
+  ).join('');
 
-  // Main details outline HTML
   panel.innerHTML = `
     <div class="section-view-header">
-      <h2><strong>Section ${section.number}</strong> ${section.title}</h2>
+      <div class="section-view-header-top">
+        <h2><strong>Section ${escapeHtml(section.number)}</strong>${escapeHtml(section.title)}</h2>
+        <button type="button" class="section-action-btn ${isBookmarked ? 'bookmarked' : ''}" id="explorer-bookmark-btn">
+          <svg viewBox="0 0 24 24" width="14" height="14"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+          <span>${isBookmarked ? 'Saved' : 'Save'}</span>
+        </button>
+      </div>
       <div class="section-meta-row">
-        <span class="badge badge-tier-${tierClass}">${section.tier}</span>
-        ${hasAmendments 
-          ? `<span class="badge badge-danger">Amended (${section.amendedYears.join(', ')})</span>` 
+        <span class="badge badge-tier-${tierClass}">${escapeHtml(section.tier)}</span>
+        ${hasAmendments
+          ? `<span class="badge badge-success">Amended (${section.amendedYears.join(', ')})</span>`
           : `<span class="badge badge-outline">Unamended (Original Form)</span>`}
       </div>
     </div>
@@ -976,17 +1239,13 @@ async function renderExplorerDetail() {
       <div class="version-selectors">
         <div class="version-select-box">
           <label for="explorer-base-v">View Version:</label>
-          <select id="explorer-base-v">
-            ${optionsBaseHtml}
-          </select>
+          <select id="explorer-base-v">${optionsBaseHtml}</select>
         </div>
-        
+
         ${hasAmendments ? `
           <div class="version-select-box" id="explorer-target-v-box" style="display: ${state.explorerDiffMode ? 'flex' : 'none'};">
             <label for="explorer-target-v">Compare With:</label>
-            <select id="explorer-target-v">
-              ${optionsTargetHtml}
-            </select>
+            <select id="explorer-target-v">${optionsTargetHtml}</select>
           </div>
         ` : ''}
       </div>
@@ -1002,10 +1261,8 @@ async function renderExplorerDetail() {
       ` : ''}
     </div>
 
-    <!-- Text Workspace -->
     <div class="text-display-pane ${state.explorerDiffMode ? 'mono' : ''}" id="explorer-text-workspace"></div>
 
-    <!-- History Timeline cards list -->
     ${hasAmendments ? `
       <div class="section-history-box">
         <h3>Amendment History</h3>
@@ -1013,10 +1270,10 @@ async function renderExplorerDetail() {
           ${section.history.map(hist => `
             <div class="history-card">
               <div class="history-card-header">
-                <h4>${hist.act}</h4>
-                <span>Notification Year: ${hist.year}</span>
+                <h4>${escapeHtml(hist.act)}</h4>
+                <span>Year: ${escapeHtml(String(hist.year))}</span>
               </div>
-              <p>${hist.details}</p>
+              <p>${escapeHtml(hist.details)}</p>
             </div>
           `).join('')}
         </div>
@@ -1024,14 +1281,13 @@ async function renderExplorerDetail() {
     ` : ''}
   `;
 
-  // Content render helper
   const textPane = document.getElementById('explorer-text-workspace');
-  
+
   if (state.explorerDiffMode && hasAmendments) {
     const textBase = section.versions[state.explorerBaseVersion] || '';
     const textTarget = section.versions[state.explorerTargetVersion] || '';
     const diff = diffLines(textBase, textTarget);
-    
+
     let diffHtml = '';
     diff.forEach(item => {
       if (item.type === 'delete') {
@@ -1045,7 +1301,6 @@ async function renderExplorerDetail() {
     textPane.style.whiteSpace = 'pre-wrap';
     textPane.innerHTML = diffHtml;
   } else {
-    // Normal single-version text
     const normalText = section.versions[state.explorerBaseVersion] || '';
     textPane.style.whiteSpace = 'normal';
     textPane.innerHTML = formatLegalText(normalText);
@@ -1055,7 +1310,14 @@ async function renderExplorerDetail() {
     }
   }
 
-  // Bind dropdown and toggle events
+  const expBmBtn = document.getElementById('explorer-bookmark-btn');
+  if (expBmBtn) {
+    expBmBtn.addEventListener('click', () => {
+      toggleBookmark(section.id);
+      renderExplorerDetail();
+    });
+  }
+
   document.getElementById('explorer-base-v').addEventListener('change', (e) => {
     state.explorerBaseVersion = e.target.value;
     renderExplorerDetail();
@@ -1078,105 +1340,102 @@ async function renderExplorerDetail() {
   }
 }
 
-// 5. Render Timeline
+// ==========================================
+// 4. AMENDMENT TIMELINE VIEW
+// ==========================================
+
 function renderTimeline() {
   const track = document.getElementById('timeline-navigation-track');
   const panel = document.getElementById('timeline-detail-panel');
-  
   if (!track || !panel) return;
+
   track.innerHTML = '';
-  
-  // Render timeline nodes
+
   timelineData.forEach((act, idx) => {
     const isActive = state.selectedTimelineIndex === idx;
     const navItem = document.createElement('button');
     navItem.className = `timeline-nav-item ${isActive ? 'active' : ''}`;
     navItem.innerHTML = `
       <span class="timeline-nav-year">${act.year}</span>
-      <span class="timeline-nav-act">${act.actNumber}</span>
+      <span class="timeline-nav-act">${escapeHtml(act.actNumber)}</span>
     `;
     navItem.addEventListener('click', () => {
       state.selectedTimelineIndex = idx;
       renderTimeline();
     });
     track.appendChild(navItem);
+    if (isActive) {
+      setTimeout(() => navItem.scrollIntoView({ block: 'nearest' }), 0);
+    }
   });
 
-  // Render detail panel for selected index
   const activeAct = timelineData[state.selectedTimelineIndex];
   if (!activeAct) return;
 
-  // Find all sections amended in this year
-  const amendedSecs = sectionsData.filter(s => s.amendedYears.includes(activeAct.year) || (activeAct.year === 1994 && (!s.insertedYear || s.insertedYear <= 1994)));
+  const amendedSecs = sectionsData.filter(s =>
+    (s.amendedYears && s.amendedYears.includes(activeAct.year)) ||
+    (activeAct.year === 1994 && (!s.insertedYear || s.insertedYear <= 1994))
+  );
 
   panel.innerHTML = `
     <div class="timeline-content-header">
-      <h2>${activeAct.title}</h2>
-      <p>Official Legislative Gazette Date: <strong>${activeAct.date}</strong> | <strong>${activeAct.actNumber}</strong></p>
+      <h2>${escapeHtml(activeAct.title)}</h2>
+      <p>Gazette Date: <strong>${escapeHtml(activeAct.date)}</strong> &bull; <strong>${escapeHtml(activeAct.actNumber)}</strong></p>
     </div>
-    
+
     <div class="timeline-content-body">
-      <h3>Summary Description</h3>
-      <p>${activeAct.description}</p>
-      
+      <h3>Legislative Context</h3>
+      <p>${escapeHtml(activeAct.description)}</p>
+
       <div class="timeline-changes-list">
-        <h4>Key Clause Changes</h4>
+        <h4>Key Statutory Changes</h4>
         <ul>
-          ${activeAct.keyChanges.map(change => `
+          ${(activeAct.keyChanges || []).map(change => `
             <li class="timeline-change-li">
-              <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" /></svg>
-              <span>${change}</span>
+              <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+              <span>${escapeHtml(change)}</span>
             </li>
           `).join('')}
         </ul>
       </div>
 
-      <div class="timeline-changes-list" style="margin-top: 24px;">
-        <h4>Impacted Act Sections</h4>
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
+      <div class="timeline-changes-list" style="margin-top: 20px;">
+        <h4>Impacted Act Sections (${amendedSecs.length})</h4>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
           ${amendedSecs.map(s => `
-            <div class="timeline-impacted-sec-btn" data-sec-id="${s.id}" style="padding: 12px 16px; background-color: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--border-radius-md); display: flex; gap: 12px; align-items: center; font-size: 0.9rem; color: var(--text-secondary); cursor: pointer; transition: all var(--transition-fast);">
-              <strong style="font-family: var(--font-mono); color: var(--accent-light); font-size: 0.85rem; background-color: var(--bg-tertiary); padding: 2px 6px; border-radius: 4px;">Section ${s.number}</strong>
-              <span style="font-weight: 500; flex-grow: 1;">${s.title}</span>
-              <span style="color: var(--text-muted); font-size: 1.1rem; transition: transform var(--transition-fast);">&rarr;</span>
-            </div>
+            <button type="button" class="quick-btn timeline-impacted-sec-btn" data-sec-id="${s.id}">
+              <strong>Sec ${escapeHtml(s.number)}</strong>
+              <span>${escapeHtml(s.title)}</span>
+              <span class="chevron">&rarr;</span>
+            </button>
           `).join('')}
         </div>
       </div>
     </div>
   `;
 
-  // Bind click events and hover animations for impacted sections in timeline
   panel.querySelectorAll('.timeline-impacted-sec-btn').forEach(btn => {
-    btn.addEventListener('mouseenter', () => {
-      btn.style.borderColor = 'var(--accent-color)';
-      btn.style.transform = 'translateY(-1px)';
-      const arrow = btn.querySelector('span:last-child');
-      if (arrow) arrow.style.transform = 'translateX(2px)';
-    });
-    btn.addEventListener('mouseleave', () => {
-      btn.style.borderColor = 'var(--border-color)';
-      btn.style.transform = 'translateY(0)';
-      const arrow = btn.querySelector('span:last-child');
-      if (arrow) arrow.style.transform = 'translateX(0)';
-    });
     btn.addEventListener('click', () => {
-      const secId = btn.getAttribute('data-sec-id');
-      navigateToSection(secId);
+      navigateToSection(btn.getAttribute('data-sec-id'));
     });
   });
 }
 
-// 6. Compare Engine Version Selector Updates
+// ==========================================
+// 5. COMPARE ENGINE VIEW
+// ==========================================
+
 async function updateCompareVersionSelectors() {
   const sectionSelect = document.getElementById('compare-section-select');
-  
-  // Populate section selections once (only sections with amendments)
+  if (!sectionSelect) return;
+
   if (sectionSelect.options.length === 0) {
-    const amendedSections = sectionsData.filter(s => s.amendedYears.length > 0);
-    sectionSelect.innerHTML = amendedSections.map(s => 
-      `<option value="${s.id}" ${state.compareSectionId === s.id ? 'selected' : ''}>Section ${s.number} - ${s.title}</option>`
+    const amendedSections = sectionsData.filter(s => s.amendedYears && s.amendedYears.length > 0);
+    sectionSelect.innerHTML = amendedSections.map(s =>
+      `<option value="${s.id}" ${state.compareSectionId === s.id ? 'selected' : ''}>Section ${escapeHtml(s.number)} — ${escapeHtml(s.title)}</option>`
     ).join('');
+  } else {
+    sectionSelect.value = state.compareSectionId;
   }
 
   const section = await loadSectionDetails(state.compareSectionId);
@@ -1189,7 +1448,6 @@ async function updateCompareVersionSelectors() {
     return parseInt(a, 10) - parseInt(b, 10);
   });
 
-  // Validate selection states
   if (!availableVersions.includes(state.compareVersionA)) {
     state.compareVersionA = availableVersions[0];
   }
@@ -1197,28 +1455,26 @@ async function updateCompareVersionSelectors() {
     state.compareVersionB = availableVersions[availableVersions.length - 1];
   }
 
-  const vASelect = document.getElementById('compare-version-a');
-  const vBSelect = document.getElementById('compare-version-b');
-
-  vASelect.innerHTML = availableVersions.map(v => 
+  document.getElementById('compare-version-a').innerHTML = availableVersions.map(v =>
     `<option value="${v}" ${state.compareVersionA === v ? 'selected' : ''}>Version ${v}</option>`
   ).join('');
 
-  vBSelect.innerHTML = availableVersions.map(v => 
+  document.getElementById('compare-version-b').innerHTML = availableVersions.map(v =>
     `<option value="${v}" ${state.compareVersionB === v ? 'selected' : ''}>Version ${v}</option>`
   ).join('');
 
-  // Make sure layout matches state
   document.getElementById('compare-mode-toggle').value = state.compareLayout;
 }
 
-// 7. Render Compare Engine Workspace (Lazy-loads details before rendering comparisons)
 async function renderCompareEngine() {
   const workspace = document.getElementById('compare-workspace-output');
+  const statsBar = document.getElementById('compare-diff-stats');
+  if (!workspace) return;
+
   workspace.innerHTML = `
     <div class="no-selection-placeholder">
       <div class="loading-spinner"></div>
-      <p style="margin-top: 10px;">Loading comparison data...</p>
+      <p>Computing statutory diff...</p>
     </div>
   `;
 
@@ -1236,14 +1492,21 @@ async function renderCompareEngine() {
 
   const textA = section.versions[state.compareVersionA] || '';
   const textB = section.versions[state.compareVersionB] || '';
-
   const diffResult = diffLines(textA, textB);
 
+  const additions = diffResult.filter(d => d.type === 'insert').length;
+  const deletions = diffResult.filter(d => d.type === 'delete').length;
+  if (statsBar) {
+    statsBar.innerHTML = `
+      <span class="diff-stat-pill diff-stat-add">+${additions} added</span>
+      <span class="diff-stat-pill diff-stat-del">-${deletions} removed</span>
+    `;
+  }
+
   if (state.compareLayout === 'inline') {
-    // Render inline track changes
     const inlineContainer = document.createElement('div');
     inlineContainer.className = 'diff-view-inline';
-    
+
     let outputHtml = '';
     diffResult.forEach(item => {
       if (item.type === 'delete') {
@@ -1258,25 +1521,22 @@ async function renderCompareEngine() {
     inlineContainer.innerHTML = outputHtml;
     workspace.appendChild(inlineContainer);
   } else {
-    // Render Side-by-Side Comparison
     const sideWrapper = document.createElement('div');
     sideWrapper.className = 'diff-view-side-wrapper';
 
     const { left, right } = alignDiffs(diffResult);
 
-    // Left Column (Older base version)
     const leftCol = document.createElement('div');
     leftCol.className = 'diff-side-column';
     leftCol.innerHTML = `
-      <div class="diff-side-header">Version ${state.compareVersionA}</div>
+      <div class="diff-side-header">Base: Version ${escapeHtml(state.compareVersionA)}</div>
       <div class="diff-side-content" id="side-scroll-left"></div>
     `;
 
-    // Right Column (Newer target version)
     const rightCol = document.createElement('div');
     rightCol.className = 'diff-side-column';
     rightCol.innerHTML = `
-      <div class="diff-side-header">Version ${state.compareVersionB}</div>
+      <div class="diff-side-header">Target: Version ${escapeHtml(state.compareVersionB)}</div>
       <div class="diff-side-content" id="side-scroll-right"></div>
     `;
 
@@ -1291,19 +1551,15 @@ async function renderCompareEngine() {
       const rightLine = right[k];
 
       if (leftLine === null) {
-        // Insertion occurred: left is empty, right has inserted text
         leftHtml += `<div class="diff-empty-line">&nbsp;</div>\n`;
         rightHtml += `<span class="ins">+ ${escapeHtml(rightLine)}</span>\n`;
       } else if (rightLine === null) {
-        // Deletion occurred: left has text, right is empty
         leftHtml += `<span class="del">- ${escapeHtml(leftLine)}</span>\n`;
         rightHtml += `<div class="diff-empty-line">&nbsp;</div>\n`;
       } else if (leftLine !== rightLine) {
-        // Replace occurred: left has deleted, right has inserted text
         leftHtml += `<span class="del">- ${escapeHtml(leftLine)}</span>\n`;
         rightHtml += `<span class="ins">+ ${escapeHtml(rightLine)}</span>\n`;
       } else {
-        // Unchanged
         leftHtml += `  ${escapeHtml(leftLine)}\n`;
         rightHtml += `  ${escapeHtml(rightLine)}\n`;
       }
@@ -1316,7 +1572,6 @@ async function renderCompareEngine() {
     sideWrapper.appendChild(rightCol);
     workspace.appendChild(sideWrapper);
 
-    // Sync scrollbars between columns
     leftContent.addEventListener('scroll', () => {
       rightContent.scrollTop = leftContent.scrollTop;
     });
@@ -1327,19 +1582,119 @@ async function renderCompareEngine() {
 }
 
 // ==========================================
-// CORE UTILITY FUNCTIONS
+// 6. GLOBAL SEARCH RESULTS VIEW
 // ==========================================
 
-// Longest Common Subsequence (LCS) line-level diff algorithm
+async function renderSearchResults() {
+  const output = document.getElementById('search-results-output');
+  const summary = document.getElementById('search-results-summary');
+  if (!output || !summary) return;
+
+  output.innerHTML = '';
+
+  const query = state.globalSearchQuery.toLowerCase().trim();
+  if (query.length < 3) {
+    summary.textContent = 'Enter at least 3 characters in the search box to search the entire Act.';
+    output.innerHTML = `
+      <div class="no-selection-placeholder" style="padding: 40px;">
+        <p>Please enter a keyword of 3 or more characters to begin searching.</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (!searchIndexData) {
+    output.innerHTML = `
+      <div class="no-selection-placeholder" style="padding: 40px;">
+        <div class="loading-spinner"></div>
+        <p>Loading search index...</p>
+      </div>
+    `;
+    try {
+      await ensureSearchIndexLoaded();
+    } catch (e) {
+      console.error('Failed to load search index:', e);
+      output.innerHTML = `
+        <div class="no-selection-placeholder" style="padding: 40px; color: var(--del-color);">
+          <p>Error loading search results. Please check your connection.</p>
+        </div>
+      `;
+      return;
+    }
+    output.innerHTML = '';
+  }
+
+  const matches = [];
+  sectionsData.forEach(sec => {
+    const rawBody = (searchIndexData && searchIndexData[sec.id]) || '';
+    const text = rawBody.toLowerCase();
+    const title = sec.title.toLowerCase();
+    const number = sec.number.toLowerCase();
+
+    if (text.includes(query) || title.includes(query) || number.includes(query)) {
+      const sentences = rawBody.split(/[.\n]+/);
+      let snippetText = '';
+      for (const sentence of sentences) {
+        if (sentence.toLowerCase().includes(query)) {
+          snippetText = sentence.trim();
+          break;
+        }
+      }
+      if (!snippetText) {
+        snippetText = rawBody.substring(0, 140).trim();
+      }
+      matches.push({ section: sec, snippet: snippetText });
+    }
+  });
+
+  summary.innerHTML = `Found <strong>${matches.length}</strong> sections referencing <strong>"${escapeHtml(state.globalSearchQuery)}"</strong>.`;
+
+  if (matches.length === 0) {
+    output.innerHTML = `
+      <div class="no-selection-placeholder" style="padding: 40px;">
+        <p>No matches found. Try searching for "quorum", "license", "surcharge", or "tax".</p>
+      </div>
+    `;
+    return;
+  }
+
+  matches.forEach(match => {
+    const sec = match.section;
+    const tierClass = sec.tier === 'General' ? 'general' : (sec.tier === 'Village Panchayat' ? 'vp' : 'zp');
+    const regex = new RegExp(`(${escapeRegExp(state.globalSearchQuery)})`, 'gi');
+    const highlightedSnippet = escapeHtml(match.snippet).replace(regex, '<span class="highlight-match">$1</span>');
+
+    const card = document.createElement('div');
+    card.className = 'update-item';
+    card.innerHTML = `
+      <div class="update-item-top">
+        <span style="font-family: var(--font-title); font-size: 1rem; font-weight: 700; color: var(--accent-light);">
+          Section ${escapeHtml(sec.number)}: ${escapeHtml(sec.title)}
+        </span>
+        <span class="badge badge-tier-${tierClass}">${escapeHtml(sec.tier)}</span>
+      </div>
+      <p style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+        ${highlightedSnippet || 'Keyword found in title or section index reference.'}
+      </p>
+    `;
+
+    card.addEventListener('click', () => navigateToSection(sec.id));
+    output.appendChild(card);
+  });
+}
+
+// ==========================================
+// CORE DIFF & LEGAL TEXT FORMATTERS
+// ==========================================
+
 function diffLines(textA, textB) {
   const linesA = textA.split('\n');
   const linesB = textB.split('\n');
   const n = linesA.length;
   const m = linesB.length;
-  
-  // LCS table initialization
+
   const dp = Array(n + 1).fill(null).map(() => Array(m + 1).fill(0));
-  
+
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
       if (linesA[i - 1] === linesB[j - 1]) {
@@ -1349,11 +1704,10 @@ function diffLines(textA, textB) {
       }
     }
   }
-  
-  // Backtracking
+
   let i = n, j = m;
   const result = [];
-  
+
   while (i > 0 || j > 0) {
     if (i > 0 && j > 0 && linesA[i - 1] === linesB[j - 1]) {
       result.unshift({ type: 'unchanged', text: linesA[i - 1] });
@@ -1367,31 +1721,26 @@ function diffLines(textA, textB) {
       i--;
     }
   }
-  
+
   return result;
 }
 
-// Align deletes and inserts for side-by-side display
 function alignDiffs(diffResult) {
   const left = [];
   const right = [];
-  
   let pendingDels = [];
   let pendingIns = [];
-  
+
   function flush() {
     const max = Math.max(pendingDels.length, pendingIns.length);
     for (let k = 0; k < max; k++) {
-      const delLine = pendingDels[k] !== undefined ? pendingDels[k] : null;
-      const insLine = pendingIns[k] !== undefined ? pendingIns[k] : null;
-      
-      left.push(delLine);
-      right.push(insLine);
+      left.push(pendingDels[k] !== undefined ? pendingDels[k] : null);
+      right.push(pendingIns[k] !== undefined ? pendingIns[k] : null);
     }
     pendingDels = [];
     pendingIns = [];
   }
-  
+
   for (const item of diffResult) {
     if (item.type === 'delete') {
       pendingDels.push(item.text);
@@ -1404,165 +1753,29 @@ function alignDiffs(diffResult) {
     }
   }
   flush();
-  
+
   return { left, right };
 }
 
-// Escape HTML tags to prevent execution in diff output
 function escapeHtml(str) {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
-// Escape regular expression characters
 function escapeRegExp(string) {
   return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// 7. Render Search Results (Lazy-loads search index on query key-up)
-async function renderSearchResults() {
-  const output = document.getElementById('search-results-output');
-  const summary = document.getElementById('search-results-summary');
-  
-  if (!output || !summary) return;
-  
-  output.innerHTML = '';
-  
-  const query = state.globalSearchQuery.toLowerCase().trim();
-  if (query.length < 3) {
-    summary.textContent = 'Enter at least 3 characters in the search box to search the entire Act.';
-    output.innerHTML = `
-      <div class="no-selection-placeholder" style="padding: 40px; text-align: center; color: var(--text-muted);">
-        <p>Please enter a keyword of 3 or more characters to begin searching.</p>
-      </div>
-    `;
-    return;
-  }
-
-  // Lazy-load search index if not loaded yet
-  if (!searchIndexData) {
-    output.innerHTML = `
-      <div class="no-selection-placeholder" style="padding: 40px; text-align: center;">
-        <div class="loading-spinner"></div>
-        <p style="margin-top: 10px;">Loading search index...</p>
-      </div>
-    `;
-    try {
-      const response = await fetch('data/search_index.json?v=1.2.0');
-      if (response.ok) {
-        searchIndexData = await response.json();
-      }
-    } catch (e) {
-      console.error("Failed to load search index:", e);
-      output.innerHTML = `
-        <div class="no-selection-placeholder" style="padding: 40px; text-align: center; color: var(--del-color);">
-          <p>Error loading search results. Please check your connection.</p>
-        </div>
-      `;
-      return;
-    }
-    output.innerHTML = '';
-  }
-  
-  // Find matches
-  const matches = [];
-  sectionsData.forEach(sec => {
-    const text = (searchIndexData[sec.id] || '').toLowerCase();
-    const title = sec.title.toLowerCase();
-    const number = sec.number.toLowerCase();
-    
-    if (text.includes(query) || title.includes(query) || number.includes(query)) {
-      // Find first matched sentence containing the query
-      const sentences = (searchIndexData[sec.id] || '').split(/[.\n]+/);
-      let snippetText = '';
-      for (const sentence of sentences) {
-        if (sentence.toLowerCase().includes(query)) {
-          snippetText = sentence.trim();
-          break;
-        }
-      }
-      if (!snippetText) {
-        snippetText = (searchIndexData[sec.id] || '').substring(0, 120).trim();
-      }
-      
-      matches.push({
-        section: sec,
-        snippet: snippetText
-      });
-    }
-  });
-  
-  summary.innerHTML = `Found <strong>${matches.length}</strong> sections referencing <strong>"${escapeHtml(state.globalSearchQuery)}"</strong>.`;
-  
-  if (matches.length === 0) {
-    output.innerHTML = `
-      <div class="no-selection-placeholder" style="padding: 40px; text-align: center; color: var(--text-muted);">
-        <p>No matches found. Try searching for other terms like "quorum", "license", "member", or "tax".</p>
-      </div>
-    `;
-    return;
-  }
-  
-  // Render cards
-  matches.forEach(match => {
-    const sec = match.section;
-    const card = document.createElement('div');
-    card.className = 'search-result-card';
-    card.style.padding = '18px';
-    card.style.marginBottom = '12px';
-    card.style.backgroundColor = 'var(--bg-tertiary)';
-    card.style.border = '1px solid var(--border-color)';
-    card.style.borderRadius = 'var(--border-radius-md)';
-    card.style.cursor = 'pointer';
-    card.style.transition = 'all var(--transition-fast)';
-    
-    card.addEventListener('mouseenter', () => {
-      card.style.borderColor = 'var(--accent-color)';
-      card.style.transform = 'translateY(-2px)';
-    });
-    card.addEventListener('mouseleave', () => {
-      card.style.borderColor = 'var(--border-color)';
-      card.style.transform = 'translateY(0)';
-    });
-    
-    card.addEventListener('click', () => {
-      navigateToSection(sec.id);
-    });
-    
-    // Highlight query in the single-line snippet
-    const regex = new RegExp(`(${escapeRegExp(state.globalSearchQuery)})`, 'gi');
-    const highlightedSnippet = match.snippet.replace(regex, '<span class="highlight-match">$1</span>');
-    
-    card.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-        <h4 style="margin: 0; font-family: var(--font-title); font-size: 1.05rem; color: var(--accent-light);">
-          Section ${sec.number}: ${sec.title}
-        </h4>
-        <span class="badge badge-tier-${sec.tier === 'General' ? 'general' : (sec.tier === 'Village Panchayat' ? 'vp' : 'zp')}" style="font-size: 0.72rem;">
-          ${sec.tier}
-        </span>
-      </div>
-      <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.45; margin: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; display: block;">
-        ${highlightedSnippet || 'Keyword found in title or section index reference.'}
-      </p>
-    `;
-    
-    output.appendChild(card);
-  });
-}
-
 function formatLegalText(text) {
   if (!text) return '';
-  
-  // Clean raw lines
+
   const rawLines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-  
-  // First, split heading and first subsection if they are combined on the same line
   const cleanedLines = [];
+
   rawLines.forEach(line => {
     const splitMatch = line.match(/^(\d+(?:-[A-Z]+)?(?:-Z-[A-Z]+)?\.\s+[A-Z][^—]*?\.\s*—+)\s*(.*)$/s);
     if (splitMatch) {
@@ -1572,145 +1785,118 @@ function formatLegalText(text) {
       cleanedLines.push(line);
     }
   });
-  
+
   const paragraphs = [];
-  
-  // Helpers to detect new block markers
+
   const isNewBlock = (line) => {
-    // 1. Heading (e.g. "3. Declaration...—")
     if (/^\d+(?:-[A-Z]+)?(?:-Z-[A-Z]+)?\.\s+[A-Z]/.test(line)) return true;
-    // 2. Subsection (e.g. "— (1)")
     if (/^[—\s]*\(\d+[A-Z]?\)/.test(line)) return true;
-    // 3. Clause (e.g. "— (a)")
     if (/^[—\s]*\([a-z]+\)/.test(line)) return true;
-    // 4. Subclause (e.g. "— (i)")
     if (/^[—\s]*\([ivx]+\)/.test(line)) return true;
-    // 5. Proviso (e.g. "Provided that")
     if (line.startsWith('Provided that') || line.startsWith('Provided further that') || line.startsWith('Provided, however, that')) return true;
-    // 6. Explanation (e.g. "Explanation:")
-    if (line.startsWith('Explanation') || line.startsWith('Explanation:')) return true;
-    
+    if (line.startsWith('Explanation')) return true;
     return false;
   };
-  
-  // Merge split lines
+
   cleanedLines.forEach(line => {
     if (paragraphs.length === 0) {
       paragraphs.push(line);
       return;
     }
-    
+
     const lastIndex = paragraphs.length - 1;
     const lastLine = paragraphs[lastIndex];
     let shouldMerge = false;
-    
+
     if (!isNewBlock(line)) {
       const isPrevHeading = /^(\d+(?:-[A-Z]+)?(?:-Z-[A-Z]+)?)\.\s+/.test(lastLine);
       if (!isPrevHeading) {
         const endsWithTerminal = /[.;:]\s*$/.test(lastLine);
-        if (!endsWithTerminal) {
+        if (!endsWithTerminal || /^[a-z]/.test(line)) {
           shouldMerge = true;
-        } else {
-          const startsWithLowercase = /^[a-z]/.test(line);
-          if (startsWithLowercase) {
-            shouldMerge = true;
-          }
         }
       }
     }
-    
+
     if (shouldMerge) {
       paragraphs[lastIndex] = lastLine + ' ' + line;
     } else {
       paragraphs.push(line);
     }
   });
-  
+
   let html = '';
   paragraphs.forEach(para => {
-    // Section Title Heading (e.g. "3. Declaration...—")
-    // We skip rendering this line in the body block since the UI cards already display a large metadata header.
     const titleRegex = /^(\d+(?:-[A-Z]+)?(?:-Z-[A-Z]+)?)\.\s+.*?\.\s*—+\s*$/;
-    if (titleRegex.test(para)) {
-      return;
-    }
-    
-    // Provisos
+    if (titleRegex.test(para)) return;
+
     if (para.startsWith('Provided that') || para.startsWith('Provided further that') || para.startsWith('Provided, however, that')) {
-      html += `<div class="legal-proviso">${para}</div>`;
+      html += `<div class="legal-proviso">${escapeHtml(para)}</div>`;
       return;
     }
-    
-    // Explanations
-    if (para.startsWith('Explanation') || para.startsWith('Explanation:')) {
-      html += `<div class="legal-explanation">${para}</div>`;
+
+    if (para.startsWith('Explanation')) {
+      html += `<div class="legal-explanation">${escapeHtml(para)}</div>`;
       return;
     }
-    
-    // Sub-sections starting with (1), (2), (10), etc. (allowing leading dashes/spaces)
+
     const subSecMatch = para.match(/^[—\s]*\((\d+[A-Z]?)\)\s*(.*)$/s);
     if (subSecMatch) {
       html += `
         <div class="legal-subsection">
-          <span class="legal-num">(${subSecMatch[1]})</span>
-          <span class="legal-body">${subSecMatch[2]}</span>
+          <span class="legal-num">(${escapeHtml(subSecMatch[1])})</span>
+          <span class="legal-body">${escapeHtml(subSecMatch[2])}</span>
         </div>
       `;
       return;
     }
-    
-    // Clauses starting with (a), (b), (z), (aa), etc.
+
     const clauseMatch = para.match(/^[—\s]*\(([a-z]+)\)\s*(.*)$/s);
     if (clauseMatch) {
       html += `
         <div class="legal-clause">
-          <span class="legal-num">(${clauseMatch[1]})</span>
-          <span class="legal-body">${clauseMatch[2]}</span>
+          <span class="legal-num">(${escapeHtml(clauseMatch[1])})</span>
+          <span class="legal-body">${escapeHtml(clauseMatch[2])}</span>
         </div>
       `;
       return;
     }
-    
-    // Sub-clauses starting with (i), (ii), (iv), (ix), etc.
+
     const subClauseMatch = para.match(/^[—\s]*\(([ivx]+)\)\s*(.*)$/s);
     if (subClauseMatch) {
       html += `
         <div class="legal-subclause">
-          <span class="legal-num">(${subClauseMatch[1]})</span>
-          <span class="legal-body">${subClauseMatch[2]}</span>
+          <span class="legal-num">(${escapeHtml(subClauseMatch[1])})</span>
+          <span class="legal-body">${escapeHtml(subClauseMatch[2])}</span>
         </div>
       `;
       return;
     }
-    
-    // Fallback paragraph
-    html += `<p class="legal-paragraph">${para}</p>`;
+
+    html += `<p class="legal-paragraph">${escapeHtml(para)}</p>`;
   });
-  
+
   return html;
 }
 
-// Walk DOM nodes to safely highlight search terms without corrupting tags
 function highlightSearchQueryInElement(element, query) {
-  if (!query || query.length < 3) return;
+  if (!element || !query || query.length < 3) return;
   const regex = new RegExp(`(${escapeRegExp(query)})`, 'gi');
-  
+
   function walk(node) {
-    if (node.nodeType === 3) { // Text node
+    if (node.nodeType === 3) {
       const parent = node.parentNode;
       if (parent && parent.classList && parent.classList.contains('highlight-match')) {
         return;
       }
-      
       const text = node.nodeValue;
       if (regex.test(text)) {
         const span = document.createElement('span');
-        span.innerHTML = text.replace(regex, '<span class="highlight-match">$1</span>');
+        span.innerHTML = escapeHtml(text).replace(regex, '<span class="highlight-match">$1</span>');
         parent.replaceChild(span, node);
       }
     } else {
-      const children = Array.from(node.childNodes);
-      children.forEach(walk);
+      Array.from(node.childNodes).forEach(walk);
     }
   }
   walk(element);
