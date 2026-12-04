@@ -3,306 +3,178 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Goa Panchayat Raj Act, 1994 — Legislative Tracker</title>
+  <title>GOA PANCHAYATI RAJ ACT — Legislative Tracker</title>
   <meta name="description" content="An interactive legislative history tracker for the Goa Panchayat Raj Act, 1994 and its amendments up to Act 24 & Ordinance 1 of 2025.">
-  <link rel="stylesheet" href="styles.css?v=2.0.0">
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=3.1.0">
+  <!-- Official rsms.me/inter Font -->
+  <link rel="preconnect" href="https://rsms.me/">
+  <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 </head>
 <body class="dark-theme">
   <!-- Layout Wrapper -->
-  <div class="app-container">
+  <div class="app-container app-top-nav-layout">
 
-    <!-- Sidebar Navigation -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="logo-container" id="brand-home-trigger" role="button" tabindex="0" title="Return to Dashboard">
-          <div class="logo-mark" aria-hidden="true">
-            <svg class="logo-icon" viewBox="0 0 24 24" width="22" height="22">
-              <path d="M12 2L3 7v2h18V7l-9-5zm-7 9v7H3v2h18v-2h-2v-7h-2v7h-4v-7h-2v7H7v-7H5z"/>
-            </svg>
+    <!-- Unified Top Horizontal Header -->
+    <header class="site-header">
+      <div class="header-top-row">
+        <div class="header-left-slot">
+          <button id="mobile-menu-toggle-btn" class="hamburger-btn mobile-only-btn" type="button" aria-label="Open navigation menu" aria-expanded="false">
+            <span class="hamburger-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+          </button>
+        </div>
+
+        <h1 class="site-brand-title" id="brand-home-trigger" role="button" tabindex="0">GOA PANCHAYATI RAJ ACT</h1>
+
+        <div class="header-utilities">
+          <div class="header-search-desktop">
+            <div class="search-box-wrapper">
+              <input type="text" id="global-search-input" placeholder="Search Act, sec, keyword..." aria-label="Search Act">
+              <kbd class="kbd-hint" id="search-kbd-hint" title="Press / to search">/</kbd>
+              <button id="search-clear-btn" style="display: none;" aria-label="Clear search">&times;</button>
+            </div>
           </div>
-          <div class="logo-text">
-            <h2>Goa Panchayati Raj</h2>
-            <span>Act &amp; Amendments</span>
-          </div>
+
+          <button id="header-search-toggle-btn" class="header-util-btn mobile-only-btn" type="button">Search</button>
+
+          <button id="bookmarks-toggle-btn" class="header-util-btn desktop-only-util" type="button" title="Saved Section Bookmarks">
+            <span>Bookmarks</span>
+            <span class="bookmark-count-pill" id="bookmarks-count-badge">0</span>
+          </button>
+
+          <button id="theme-toggle-btn" class="header-util-btn desktop-only-util" type="button" aria-label="Toggle Theme">
+            <span id="theme-text">Light Mode</span>
+          </button>
         </div>
       </div>
 
-      <nav class="sidebar-nav" aria-label="Primary Navigation">
-        <div class="nav-section-label">Workspace</div>
+      <!-- Horizontal Navigation Menu (Desktop/Tablet: Text-only, active underline) -->
+      <nav class="header-nav-bar" aria-label="Primary Navigation">
         <ul>
           <li>
-            <button class="nav-btn active" data-tab="dashboard" id="btn-dashboard">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
-              <span>Dashboard</span>
-            </button>
+            <button class="nav-btn active" data-tab="dashboard" id="btn-dashboard">Home</button>
           </li>
           <li>
-            <button class="nav-btn" data-tab="reader" id="btn-reader">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-              <span>Full Act Reader</span>
-            </button>
+            <button class="nav-btn" data-tab="reader" id="btn-reader">Full Act Reader</button>
           </li>
           <li>
-            <button class="nav-btn" data-tab="explorer" id="btn-explorer">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg>
-              <span>Act Explorer</span>
-            </button>
+            <button class="nav-btn" data-tab="explorer" id="btn-explorer">Act Explorer</button>
           </li>
           <li>
-            <button class="nav-btn" data-tab="timeline" id="btn-timeline">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>
-              <span>Amendment Timeline</span>
-            </button>
+            <button class="nav-btn" data-tab="timeline" id="btn-timeline">Amendment Timeline</button>
           </li>
           <li>
-            <button class="nav-btn" data-tab="compare" id="btn-compare">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M16.01 11H4v2h12.01v3L20 12l-3.99-4v3zm-4-4L8 3v3H2v2h6v3l4.01-4z"/></svg>
-              <span>Compare Engine</span>
-            </button>
+            <button class="nav-btn" data-tab="compare" id="btn-compare">Compare Engine</button>
           </li>
           <li id="nav-db-container" style="display: none;">
-            <button class="nav-btn" data-tab="database" id="btn-database">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
-              <span>Manage Database</span>
-            </button>
+            <button class="nav-btn" data-tab="database" id="btn-database">Manage Database</button>
           </li>
         </ul>
       </nav>
+    </header>
 
-      <!-- Sidebar Search Section -->
-      <div class="sidebar-search">
-        <label for="global-search-input">Global Search</label>
-        <div class="search-box-wrapper">
-          <svg class="search-leading-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-          </svg>
-          <input type="text" id="global-search-input" placeholder="Search Act, sec, keyword..." aria-label="Search Act">
-          <kbd class="kbd-hint" id="search-kbd-hint" title="Press / to search">/</kbd>
-          <button id="search-clear-btn" style="display: none;" aria-label="Clear search">&times;</button>
-        </div>
+    <!-- Mobile Hamburger Slide-Out Drawer -->
+    <div class="mobile-nav-backdrop" id="mobile-nav-backdrop"></div>
+    <aside class="mobile-nav-drawer" id="mobile-nav-drawer" aria-label="Mobile Navigation Menu">
+      <div class="mobile-drawer-header">
+        <strong>GOA PANCHAYATI RAJ ACT</strong>
+        <button type="button" id="mobile-nav-close-btn" class="mobile-drawer-close" style="display: inline-flex;" aria-label="Close menu">&times;</button>
       </div>
-
-      <div class="sidebar-footer">
-        <button id="theme-toggle-btn" class="theme-toggle-btn" aria-label="Toggle Theme">
-          <svg class="sun-icon" viewBox="0 0 24 24" width="17" height="17"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.8 1.42-1.42zM4 10.5H1v2h3v-2zm9-7h-2v3h2v-3zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.75l1.8 1.79 1.41-1.41-1.79-1.8-1.42 1.42zM20 10.5h3v2h-3v-2zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-5.76 11.2l-1.8 1.79 1.41 1.41 1.8-1.79-1.41-1.41zm11.52 1.41l1.8-1.79-1.41-1.41-1.8 1.79 1.41 1.41zM11 18v3h2v-3h-2z"/></svg>
-          <svg class="moon-icon" viewBox="0 0 24 24" width="17" height="17" style="display:none;"><path d="M12.3 22h-.1c-5.5 0-10-4.5-10-10 0-4.7 3.3-8.8 8-9.8.7-.1 1.4.3 1.6 1 .2.7-.1 1.4-.7 1.8-3.4 2.1-5.6 5.8-5.6 9.9 0 5.2 4 9.5 9.1 9.9.7.1 1.2.7 1.2 1.4 0 .7-.5 1.3-1.2 1.4-.4.1-.9.4-1.3.4z"/></svg>
-          <span id="theme-text">Light Mode</span>
+      <nav class="mobile-drawer-links">
+        <button class="mobile-nav-item active" data-tab="dashboard" type="button">Home</button>
+        <button class="mobile-nav-item" data-tab="reader" type="button">Full Act Reader</button>
+        <button class="mobile-nav-item" data-tab="explorer" type="button">Act Explorer</button>
+        <button class="mobile-nav-item" data-tab="timeline" type="button">Amendment Timeline</button>
+        <button class="mobile-nav-item" data-tab="compare" type="button">Compare Engine</button>
+      </nav>
+      <div class="mobile-drawer-footer">
+        <button id="mobile-bookmarks-btn" class="header-util-btn mobile-drawer-util-btn" type="button">
+          <span>Bookmarks</span>
+          <span class="bookmark-count-pill" id="mobile-bookmarks-count-badge">0</span>
+        </button>
+        <button id="mobile-theme-btn" class="header-util-btn mobile-drawer-util-btn" type="button">
+          <span id="mobile-theme-text">Light Mode</span>
         </button>
       </div>
     </aside>
 
+    <!-- Mobile Global Search Bar -->
+    <div class="mobile-search-bar" id="mobile-search-bar" style="display: none;">
+      <div class="search-box-wrapper">
+        <input type="text" id="mobile-search-input" placeholder="Search Act, section, keyword..." aria-label="Search Act Mobile">
+        <button id="mobile-search-clear-btn" type="button" aria-label="Clear search">&times;</button>
+      </div>
+    </div>
+
+    <!-- Global Bookmarks Popover -->
+    <div class="bookmarks-popover" id="bookmarks-popover" style="display: none;">
+      <div class="bookmarks-popover-header">
+        <strong>Saved Sections</strong>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <button id="bookmarks-clear-all" class="text-btn-sm">Clear all</button>
+          <button id="bookmarks-close-btn" class="mobile-drawer-close" style="display: inline-flex; width: 24px; height: 24px; font-size: 1rem;" aria-label="Close bookmarks">&times;</button>
+        </div>
+      </div>
+      <div class="bookmarks-popover-list" id="bookmarks-popover-list">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
     <!-- Main Workspace -->
     <main class="workspace">
-
-      <!-- Top Header -->
-      <header class="workspace-header">
-        <div class="header-title-area">
-          <h1 id="current-view-title">Dashboard Overview</h1>
-          <p id="current-view-subtitle">Consolidated View of the Goa Panchayat Raj Act, 1994</p>
-        </div>
-        <div class="header-meta">
-          <div class="bookmarks-wrapper">
-            <button id="bookmarks-toggle-btn" class="header-pill-btn" title="Saved Section Bookmarks">
-              <svg viewBox="0 0 24 24" width="15" height="15"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
-              <span>Bookmarks</span>
-              <span class="bookmark-count-pill" id="bookmarks-count-badge">0</span>
-            </button>
-            <div class="bookmarks-popover" id="bookmarks-popover" style="display: none;">
-              <div class="bookmarks-popover-header">
-                <strong>Saved Sections</strong>
-                <button id="bookmarks-clear-all" class="text-btn-sm">Clear all</button>
-              </div>
-              <div class="bookmarks-popover-list" id="bookmarks-popover-list">
-                <!-- Populated dynamically -->
-              </div>
-            </div>
-          </div>
-
-          <span class="badge badge-status-pill">
-            <span class="status-pulse"></span>
-            Amended up to 2025 (Ord. 1)
-          </span>
-
-          <button id="header-theme-btn" class="header-icon-btn mobile-only-btn" aria-label="Toggle Theme" title="Toggle Theme">
-            <svg viewBox="0 0 24 24" width="17" height="17"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
-          </button>
-        </div>
-      </header>
-
-      <!-- Content Sections -->
       <div class="content-viewport">
 
-        <!-- 1. DASHBOARD TAB -->
+        <!-- 1. HOME TAB (Clean Image Carousel below header) -->
         <section id="tab-dashboard" class="tab-pane active">
-          <!-- Hero Welcome Banner -->
-          <div class="dashboard-hero">
-            <div class="hero-content">
-              <span class="hero-eyebrow">Statutory Reference &amp; Revision Workspace</span>
-              <h2>The Goa Panchayat Raj Act, 1994</h2>
-              <p>Complete consolidated statutory text across 12 core chapters, 1999 Taluka archives, and all legislative amendments from Goa Act 14 of 1994 through Act 24 &amp; Ordinance 1 of 2025.</p>
-              <div class="hero-actions">
-                <button class="btn-primary-hero" id="hero-start-reading-btn">
-                  <svg viewBox="0 0 24 24" width="17" height="17"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-                  Read Full Act
-                </button>
-                <button class="btn-secondary-hero" id="hero-compare-btn">
-                  <svg viewBox="0 0 24 24" width="17" height="17"><path d="M16.01 11H4v2h12.01v3L20 12l-3.99-4v3zm-4-4L8 3v3H2v2h6v3l4.01-4z"/></svg>
-                  Compare Amendments
-                </button>
-              </div>
-            </div>
-            <div class="hero-quick-tags">
-              <span class="hero-tags-label">Quick Topic Jump</span>
-              <div class="hero-chip-row">
-                <button class="topic-chip" data-search-jump="quorum">Quorum</button>
-                <button class="topic-chip" data-search-jump="penalty">Penalties</button>
-                <button class="topic-chip" data-search-jump="disqualification">Disqualification</button>
-                <button class="topic-chip" data-search-jump="surcharge">Audit &amp; Surcharge</button>
-                <button class="topic-chip" data-search-jump="deemed">Deemed Permissions</button>
-              </div>
-            </div>
-          </div>
+          <div class="home-carousel-stage">
+            <div class="carousel-card" id="home-carousel" aria-roledescription="carousel" aria-label="Goa Heritage & Governance Gallery">
+              <div class="carousel-track" id="carousel-track">
+                <div class="carousel-slide active">
+                  <img src="assets/images/goa-assembly.jpg" alt="Goa Legislative Assembly Complex, Porvorim">
+                  <div class="carousel-caption">
+                    <span class="carousel-caption-tag">Legislative Seat</span>
+                    <h2>Goa Legislative Assembly Complex</h2>
+                    <p>Enacting rural local self-governance legislation under the Goa Panchayat Raj Act, 1994</p>
+                  </div>
+                </div>
 
-          <!-- Stats Grid -->
-          <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-card-top">
-                <span class="stat-label">Total Chapters</span>
-                <span class="stat-icon stat-icon-indigo">
-                  <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
-                </span>
-              </div>
-              <span class="stat-value" id="stat-chapters">19</span>
-              <span class="stat-sub">12 Primary + Ch IV-A to IV-G</span>
-            </div>
+                <div class="carousel-slide">
+                  <img src="assets/images/tambdi-surla.jpg" alt="Mahadev Temple, Tambdi Surla, Goa">
+                  <div class="carousel-caption">
+                    <span class="carousel-caption-tag">Cultural Heritage</span>
+                    <h2>Mahadev Temple, Tambdi Surla</h2>
+                    <p>Preserving Goa's historic rural communities across 12 statutory chapters</p>
+                  </div>
+                </div>
 
-            <div class="stat-card">
-              <div class="stat-card-top">
-                <span class="stat-label">Sections Tracked</span>
-                <span class="stat-icon stat-icon-emerald">
-                  <svg viewBox="0 0 24 24" width="18" height="18"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
-                </span>
-              </div>
-              <span class="stat-value" id="stat-sections">302</span>
-              <span class="stat-sub">Full text indexed &amp; searchable</span>
-            </div>
+                <div class="carousel-slide">
+                  <img src="assets/images/goa-coast.jpg" alt="Goa Coastal Village Landscape">
+                  <div class="carousel-caption">
+                    <span class="carousel-caption-tag">Village &amp; Zilla Tiers</span>
+                    <h2>Goa's Coastal &amp; Village Panchayats</h2>
+                    <p>Two-tier Panchayati Raj administration across North Goa and South Goa</p>
+                  </div>
+                </div>
 
-            <div class="stat-card">
-              <div class="stat-card-top">
-                <span class="stat-label">Amendments Listed</span>
-                <span class="stat-icon stat-icon-amber">
-                  <svg viewBox="0 0 24 24" width="18" height="18"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
-                </span>
-              </div>
-              <span class="stat-value" id="stat-amendments">19</span>
-              <span class="stat-sub">Acts, Ordinances &amp; Notifications</span>
-            </div>
-
-            <div class="stat-card">
-              <div class="stat-card-top">
-                <span class="stat-label">Latest Amendment</span>
-                <span class="stat-icon stat-icon-purple">
-                  <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
-                </span>
-              </div>
-              <span class="stat-value" id="stat-latest-year">2025</span>
-              <span class="stat-sub">Act 24 &amp; Ordinance 1 of 2025</span>
-            </div>
-          </div>
-
-          <!-- Dashboard Grid -->
-          <div class="dashboard-grid">
-
-            <!-- Structure Card -->
-            <div class="card card-wide structure-summary-card">
-              <div class="card-header-flex">
-                <div>
-                  <h3>Goa Panchayati Raj Governance Tiers</h3>
-                  <p class="card-subtitle">Two-tier rural local self-governance under the 73rd Constitutional Amendment, anchored by the Gram Sabha. Click any tier to inspect its founding section.</p>
+                <div class="carousel-slide carousel-slide-emblem">
+                  <img src="assets/images/goa-emblem.jpg" alt="Official State Emblem of Government of Goa">
+                  <div class="carousel-caption">
+                    <span class="carousel-caption-tag">Official Seal</span>
+                    <h2>Government of Goa</h2>
+                    <p>Consolidated statutory text amended up to Act 24 &amp; Ordinance 1 of 2025</p>
+                  </div>
                 </div>
               </div>
 
-              <div class="tier-flow-diagram">
-                <button class="flow-node node-zilla" data-sec-id="gen_sec_117" type="button">
-                  <span class="node-level">District Level • Chapter V</span>
-                  <h4>Zilla Panchayats</h4>
-                  <p>North Goa (30) &amp; South Goa (20) (Sec 116–119)</p>
-                </button>
-                <div class="flow-arrow" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17L5.41 10.59 4 12l8 8z"/></svg>
-                </div>
-                <button class="flow-node node-panchayat" data-sec-id="sec7" type="button">
-                  <span class="node-level">Village Level • Chapter II</span>
-                  <h4>Village Panchayats</h4>
-                  <p>5–11 Members, Sarpanch &amp; Secretary (Sec 7)</p>
-                </button>
-                <div class="flow-arrow" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17L5.41 10.59 4 12l8 8z"/></svg>
-                </div>
-                <button class="flow-node node-gram" data-sec-id="sec5" type="button">
-                  <span class="node-level">Electoral Foundation • Sec 4–5</span>
-                  <h4>Gram Sabhas</h4>
-                  <p>Registered Voters in Panchayat Wards (Sec 4–5)</p>
-                </button>
+              <button type="button" class="carousel-arrow carousel-prev" id="carousel-prev-btn" aria-label="Previous image">&#8249;</button>
+              <button type="button" class="carousel-arrow carousel-next" id="carousel-next-btn" aria-label="Next image">&#8250;</button>
+
+              <div class="carousel-dots" id="carousel-dots" role="tablist" aria-label="Carousel slide indicators">
+                <button type="button" class="carousel-dot active" data-slide="0" aria-label="Slide 1"></button>
+                <button type="button" class="carousel-dot" data-slide="1" aria-label="Slide 2"></button>
+                <button type="button" class="carousel-dot" data-slide="2" aria-label="Slide 3"></button>
+                <button type="button" class="carousel-dot" data-slide="3" aria-label="Slide 4"></button>
               </div>
             </div>
-
-            <!-- Recent Highlights (Dynamically populated from timelineData) -->
-            <div class="card recent-highlights-card">
-              <div class="card-header-flex">
-                <h3>Recent Legislative Updates</h3>
-                <button class="text-link-btn" id="dash-view-timeline-btn">View full timeline &rarr;</button>
-              </div>
-              <div class="recent-updates-list" id="recent-updates-list">
-                <!-- Dynamically populated from structure.json timeline -->
-              </div>
-            </div>
-
-            <!-- Quick Access Sections -->
-            <div class="card quick-access-card">
-              <div class="card-header-flex">
-                <h3>High-Yield &amp; Amended Sections</h3>
-                <button class="text-link-btn" id="dash-browse-explorer-btn">Open Explorer &rarr;</button>
-              </div>
-              <p class="card-subtitle">Jump directly to historical legislative tracking for key exam &amp; operational provisions:</p>
-              <div class="quick-access-buttons">
-                <button class="quick-btn" data-sec-id="sec5">
-                  <strong>Sec 5</strong>
-                  <span>Meetings &amp; Quorum of Gram Sabha</span>
-                  <span class="chevron">&rarr;</span>
-                </button>
-                <button class="quick-btn" data-sec-id="sec7">
-                  <strong>Sec 7</strong>
-                  <span>Composition &amp; Population Slabs</span>
-                  <span class="chevron">&rarr;</span>
-                </button>
-                <button class="quick-btn" data-sec-id="sec47">
-                  <strong>Sec 47</strong>
-                  <span>Executive Powers of Secretary</span>
-                  <span class="chevron">&rarr;</span>
-                </button>
-                <button class="quick-btn" data-sec-id="sec54">
-                  <strong>Sec 54</strong>
-                  <span>Panchayat Meetings (7 Days Notice Rule)</span>
-                  <span class="chevron">&rarr;</span>
-                </button>
-                <button class="quick-btn" data-sec-id="sec66">
-                  <strong>Sec 66</strong>
-                  <span>Building Permissions &amp; Deemed Approval</span>
-                  <span class="chevron">&rarr;</span>
-                </button>
-                <button class="quick-btn" data-sec-id="gen_sec_72_A">
-                  <strong>Sec 72-A</strong>
-                  <span>Sealing Unlicensed Trade Premises</span>
-                  <span class="chevron">&rarr;</span>
-                </button>
-              </div>
-            </div>
-
           </div>
         </section>
 
@@ -311,16 +183,28 @@
           <div class="reader-toolbar">
             <div class="reader-toolbar-left">
               <div class="toolbar-search">
-                <svg class="toolbar-search-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                  <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-                </svg>
                 <input type="text" id="reader-search-input" placeholder="Filter by section number, title, or keyword...">
                 <span class="match-count-pill" id="reader-match-count">302</span>
               </div>
 
-              <select id="reader-chapter-filter" class="toolbar-select" aria-label="Filter by Chapter">
-                <option value="all">All Chapters</option>
-              </select>
+              <div class="chapter-picker" id="reader-chapter-picker">
+                <button type="button" id="reader-chapter-btn" class="chapter-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="reader-chapter-label">All Chapters</span>
+                  <span aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="chapter-picker-backdrop" id="reader-chapter-backdrop"></div>
+                <div class="chapter-picker-menu" id="reader-chapter-menu" role="listbox" aria-label="Filter by Chapter">
+                  <div class="chapter-picker-menu-header">
+                    <strong>Select Chapter</strong>
+                    <button type="button" id="reader-chapter-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close chapters">&times;</button>
+                  </div>
+                  <div class="chapter-picker-options" id="reader-chapter-options"></div>
+                </div>
+              </div>
+
+              <button type="button" id="reader-mobile-index-btn" class="mobile-drawer-trigger">
+                <span>Sections Index</span>
+              </button>
             </div>
 
             <div class="reader-toolbar-right">
@@ -352,43 +236,56 @@
 
           <div class="reader-workspace">
             <!-- Vertical Navigation Sidebar for Sections -->
-            <div class="reader-nav-wrapper">
+            <div class="reader-nav-wrapper" id="reader-nav-wrapper">
               <div class="reader-nav-header">
                 <span>Sections Index</span>
-                <span id="reader-nav-summary">All</span>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span id="reader-nav-summary">All</span>
+                  <button type="button" class="mobile-drawer-close" id="reader-nav-close-btn" aria-label="Close sections index">&times;</button>
+                </div>
               </div>
-              <div class="reader-nav-sidebar" id="reader-nav-sidebar">
-                <!-- Dynamically populated vertical section links -->
-              </div>
+              <div class="reader-nav-sidebar" id="reader-nav-sidebar"></div>
             </div>
 
             <!-- Main Reading Pane -->
-            <div class="reader-container" id="full-act-text-container">
-              <!-- Dynamically populated section view -->
-            </div>
+            <div class="reader-container" id="full-act-text-container"></div>
           </div>
         </section>
 
         <!-- 3. ACT EXPLORER TAB -->
         <section id="tab-explorer" class="tab-pane">
+          <div class="mobile-explorer-bar">
+            <button type="button" id="explorer-mobile-toc-btn" class="mobile-drawer-trigger">
+              <span id="explorer-mobile-toc-label">Browse Chapters &amp; Sections</span>
+            </button>
+          </div>
           <div class="explorer-layout">
-            <!-- Sidebar Panel: Table of Contents -->
-            <div class="explorer-toc">
+            <div class="explorer-toc" id="explorer-toc-panel">
               <div class="toc-header">
-                <label for="chapter-select" class="toc-label">Select Chapter</label>
-                <select id="chapter-select">
-                  <!-- Dynamically populated -->
-                </select>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                  <span class="toc-label" style="margin-bottom: 0;">Select Chapter</span>
+                  <button type="button" class="mobile-drawer-close" id="explorer-toc-close-btn" aria-label="Close chapters list">&times;</button>
+                </div>
+                <div class="chapter-picker chapter-picker-full" id="explorer-chapter-picker">
+                  <button type="button" id="explorer-chapter-btn" class="chapter-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+                    <span id="explorer-chapter-label">Ch II: Gram Sabha...</span>
+                    <span aria-hidden="true">&#9662;</span>
+                  </button>
+                  <div class="chapter-picker-backdrop" id="explorer-chapter-backdrop"></div>
+                  <div class="chapter-picker-menu" id="explorer-chapter-menu" role="listbox" aria-label="Select Chapter">
+                    <div class="chapter-picker-menu-header">
+                      <strong>Select Chapter</strong>
+                      <button type="button" id="explorer-chapter-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close chapters">&times;</button>
+                    </div>
+                    <div class="chapter-picker-options" id="explorer-chapter-options"></div>
+                  </div>
+                </div>
               </div>
-              <div class="toc-list" id="explorer-toc-list">
-                <!-- Dynamically populated sections -->
-              </div>
+              <div class="toc-list" id="explorer-toc-list"></div>
             </div>
 
-            <!-- Main Work Panel: Section Details -->
             <div class="explorer-content" id="explorer-content-panel">
               <div class="no-selection-placeholder">
-                <svg viewBox="0 0 24 24" width="48" height="48"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
                 <p>Select a section from the Chapter Table of Contents to begin tracking its amendment history.</p>
               </div>
             </div>
@@ -403,9 +300,7 @@
           </div>
 
           <div class="timeline-view-wrapper">
-            <div class="timeline-left-column" id="timeline-navigation-track">
-              <!-- Dynamically populated vertical timeline nodes -->
-            </div>
+            <div class="timeline-left-column" id="timeline-navigation-track"></div>
             <div class="timeline-right-column" id="timeline-detail-panel">
               <div class="timeline-no-selection">
                 <p>Select an amendment from the timeline track to read details.</p>
@@ -417,25 +312,37 @@
         <!-- 5. COMPARE ENGINE TAB -->
         <section id="tab-compare" class="tab-pane">
           <div class="compare-control-bar">
+            <div class="compare-input-group">
+              <label>Chapter</label>
+              <div class="chapter-picker" id="compare-chapter-picker">
+                <button type="button" id="compare-chapter-btn" class="chapter-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="compare-chapter-label">All Chapters</span>
+                  <span aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="chapter-picker-backdrop" id="compare-chapter-backdrop"></div>
+                <div class="chapter-picker-menu" id="compare-chapter-menu" role="listbox" aria-label="Filter Amended Sections by Chapter">
+                  <div class="chapter-picker-menu-header">
+                    <strong>Select Chapter</strong>
+                    <button type="button" id="compare-chapter-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close chapters">&times;</button>
+                  </div>
+                  <div class="chapter-picker-options" id="compare-chapter-options"></div>
+                </div>
+              </div>
+            </div>
+
             <div class="compare-input-group compare-input-wide">
               <label for="compare-section-select">Select Amended Section</label>
-              <select id="compare-section-select">
-                <!-- Dynamically populated amended sections -->
-              </select>
+              <select id="compare-section-select"></select>
             </div>
 
             <div class="compare-input-group">
               <label for="compare-version-a">Base Version (Older)</label>
-              <select id="compare-version-a">
-                <!-- Dynamically populated versions -->
-              </select>
+              <select id="compare-version-a"></select>
             </div>
 
             <div class="compare-input-group">
               <label for="compare-version-b">Target Version (Newer)</label>
-              <select id="compare-version-b">
-                <!-- Dynamically populated versions -->
-              </select>
+              <select id="compare-version-b"></select>
             </div>
 
             <div class="compare-input-group">
@@ -446,14 +353,10 @@
               </select>
             </div>
 
-            <div class="compare-diff-stats" id="compare-diff-stats">
-              <!-- Dynamically populated +X / -Y badges -->
-            </div>
+            <div class="compare-diff-stats" id="compare-diff-stats"></div>
           </div>
 
-          <div class="compare-workspace" id="compare-workspace-output">
-            <!-- Dynamically populated comparisons -->
-          </div>
+          <div class="compare-workspace" id="compare-workspace-output"></div>
         </section>
 
         <!-- 6. DATABASE MANAGER TAB -->
@@ -477,21 +380,19 @@
                 <p>Upload a JSON database file. This will immediately override the current Act text, sections, and timelines. The database is saved in your browser's local storage and persists across reloads.</p>
 
                 <div class="upload-dropzone" id="db-upload-dropzone">
-                  <svg viewBox="0 0 24 24" width="44" height="44" fill="var(--text-muted)"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
                   <p>Drag and drop your JSON file here, or <span class="upload-link" style="color: var(--accent-light); cursor: pointer; text-decoration: underline;">click to browse</span></p>
                   <input type="file" id="db-file-input" accept=".json" style="display: none;">
                 </div>
               </div>
             </div>
 
-            <!-- Database Status Panel -->
             <div class="db-status-panel">
               <h4>Database Status</h4>
               <div class="status-indicator">
                 <span class="status-dot status-active" id="db-status-dot"></span>
                 <span id="db-status-text">Using default system database (structure.json)</span>
               </div>
-              <button id="db-reset-btn" class="nav-btn" style="width: auto; padding: 8px 16px; margin-top: 10px; display: inline-block; font-size: 0.82rem; background-color: var(--del-bg); color: var(--del-color); border: 1px solid rgba(239,68,68,0.25); border-radius: var(--border-radius-sm); font-weight: 600; cursor: pointer; transition: all var(--transition-fast);">
+              <button id="db-reset-btn" class="nav-btn" style="width: auto; padding: 8px 16px; margin-top: 10px; display: inline-block; font-size: 0.82rem; background-color: var(--del-bg); color: var(--del-color); border: 1px solid rgba(239,68,68,0.25); border-radius: var(--border-radius-sm); font-weight: 600; cursor: pointer;">
                 Reset to Default System Database
               </button>
             </div>
@@ -501,11 +402,25 @@
         <!-- 7. SEARCH RESULTS TAB -->
         <section id="tab-search" class="tab-pane" style="overflow-y: auto; padding-bottom: 40px; height: 100%;">
           <div class="card card-wide search-results-card" style="max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; width: 100%;">
-            <h3>Global Act Search</h3>
-            <p id="search-results-summary" style="font-size: 0.95rem; color: var(--text-secondary);">Enter a keyword in the sidebar search box to search the entire Act.</p>
-            <div class="search-results-list" id="search-results-output" style="display: flex; flex-direction: column; gap: 12px;">
-              <!-- Dynamically populated search matches -->
+            <div class="card-header-flex" style="margin-bottom: 0;">
+              <h3>Global Act Search</h3>
+              <div class="chapter-picker" id="search-chapter-picker">
+                <button type="button" id="search-chapter-btn" class="chapter-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="search-chapter-label">All Chapters</span>
+                  <span aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="chapter-picker-backdrop" id="search-chapter-backdrop"></div>
+                <div class="chapter-picker-menu chapter-picker-menu-right" id="search-chapter-menu" role="listbox" aria-label="Filter Search Results by Chapter">
+                  <div class="chapter-picker-menu-header">
+                    <strong>Filter by Chapter</strong>
+                    <button type="button" id="search-chapter-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close chapters">&times;</button>
+                  </div>
+                  <div class="chapter-picker-options" id="search-chapter-options"></div>
+                </div>
+              </div>
             </div>
+            <p id="search-results-summary" style="font-size: 0.95rem; color: var(--text-secondary);">Enter a keyword in the search box to search the entire Act.</p>
+            <div class="search-results-list" id="search-results-output" style="display: flex; flex-direction: column; gap: 12px;"></div>
           </div>
         </section>
 
@@ -518,6 +433,6 @@
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
   <!-- Global scripts -->
-  <script src="app.js?v=2.0.0"></script>
+  <script src="app.js?v=3.0.0"></script>
 </body>
 </html>

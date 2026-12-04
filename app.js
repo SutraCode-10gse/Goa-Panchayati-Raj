@@ -36,6 +36,7 @@ const state = {
   explorerDiffMode: false,
 
   // Compare Engine State
+  compareChapterFilter: 'all',
   compareSectionId: 'sec66',
   compareVersionA: '1994',
   compareVersionB: 'Latest',
@@ -43,9 +44,11 @@ const state = {
 
   // Timeline State
   selectedTimelineIndex: 0,
+  timelineChapterFilter: 'all',
 
   // Search & Reader State
   globalSearchQuery: '',
+  searchChapterFilter: 'all',
   readerSearchQuery: '',
   readerChapterFilter: 'all',
   readerShowVp: true,
@@ -225,12 +228,112 @@ function toggleBookmark(secId) {
   renderBookmarksPopover();
 }
 
+function formatChapterShort(title) {
+  return String(title || '').replace(/^Chapter\s+/i, 'Ch ');
+}
+
+function splitChapterTitle(title) {
+  const shortTitle = formatChapterShort(title);
+  const idx = shortTitle.indexOf(':');
+  if (idx === -1) return { code: shortTitle, name: '' };
+  return {
+    code: shortTitle.slice(0, idx).trim(),
+    name: shortTitle.slice(idx + 1).trim()
+  };
+}
+
+function getChapterLabelText(chapterId) {
+  if (!chapterId || chapterId === 'all') return 'All Chapters';
+  const ch = chaptersData.find(c => c.id === chapterId);
+  return ch ? formatChapterShort(ch.title) : 'All Chapters';
+}
+
+function closeChapterPickerByPrefix(prefix) {
+  const picker = document.getElementById(`${prefix}-chapter-picker`);
+  const btn = document.getElementById(`${prefix}-chapter-btn`);
+  if (picker) picker.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function closeAllChapterPickers(exceptPrefix = null) {
+  ['reader', 'explorer', 'compare', 'timeline', 'search'].forEach(p => {
+    if (p !== exceptPrefix) closeChapterPickerByPrefix(p);
+  });
+}
+
+function bindChapterPicker(prefix) {
+  const picker = document.getElementById(`${prefix}-chapter-picker`);
+  const btn = document.getElementById(`${prefix}-chapter-btn`);
+  const backdrop = document.getElementById(`${prefix}-chapter-backdrop`);
+  const closeBtn = document.getElementById(`${prefix}-chapter-close`);
+  if (!picker || !btn || picker.dataset.bound === '1') return;
+
+  picker.dataset.bound = '1';
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeAllChapterPickers(prefix);
+    const isOpen = picker.classList.toggle('open');
+    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  });
+  if (backdrop) backdrop.addEventListener('click', () => closeChapterPickerByPrefix(prefix));
+  if (closeBtn) closeBtn.addEventListener('click', () => closeChapterPickerByPrefix(prefix));
+}
+
+function renderChapterPickerOptions(prefix, { selectedId, includeAll = true, countsByChapter = null, totalCount = null, onSelect }) {
+  const labelEl = document.getElementById(`${prefix}-chapter-label`);
+  const optionsEl = document.getElementById(`${prefix}-chapter-options`);
+  if (labelEl) labelEl.textContent = getChapterLabelText(selectedId);
+  if (!optionsEl || chaptersData.length === 0) return;
+
+  const getCount = (id) => {
+    if (countsByChapter) return countsByChapter[id] || 0;
+    return sectionsData.filter(s => s.chapterId === id).length;
+  };
+  const allCount = totalCount !== null ? totalCount : sectionsData.length;
+
+  let html = '';
+  if (includeAll) {
+    html += `
+      <button type="button" class="chapter-picker-option ${selectedId === 'all' ? 'active' : ''}" data-chapter-id="all" role="option">
+        <span class="chapter-opt-main"><span class="chapter-opt-code">ALL</span>All Chapters</span>
+        <span class="chapter-opt-count">${allCount}</span>
+      </button>
+    `;
+  }
+
+  chaptersData.forEach(c => {
+    const count = getCount(c.id);
+    if (countsByChapter && count === 0) return;
+    const parts = splitChapterTitle(c.title);
+    html += `
+      <button type="button" class="chapter-picker-option ${selectedId === c.id ? 'active' : ''}" data-chapter-id="${c.id}" role="option">
+        <span class="chapter-opt-main"><span class="chapter-opt-code">${escapeHtml(parts.code)}</span>${escapeHtml(parts.name)}</span>
+        <span class="chapter-opt-count">${count}</span>
+      </button>
+    `;
+  });
+
+  optionsEl.innerHTML = html;
+  optionsEl.querySelectorAll('.chapter-picker-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      const nextId = opt.getAttribute('data-chapter-id') || (includeAll ? 'all' : chaptersData[0]?.id);
+      closeChapterPickerByPrefix(prefix);
+      if (onSelect) onSelect(nextId);
+    });
+  });
+}
+
+function updateReaderChapterLabel() {
+  const labelEl = document.getElementById('reader-chapter-label');
+  if (labelEl) labelEl.textContent = getChapterLabelText(state.readerChapterFilter);
+}
+
 function renderBookmarksPopover() {
   const countBadge = document.getElementById('bookmarks-count-badge');
+  const mobileBadge = document.getElementById('mobile-bookmarks-count-badge');
   const listEl = document.getElementById('bookmarks-popover-list');
-  if (countBadge) {
-    countBadge.textContent = state.bookmarks.length;
-  }
+  if (countBadge) countBadge.textContent = state.bookmarks.length;
+  if (mobileBadge) mobileBadge.textContent = state.bookmarks.length;
   if (!listEl) return;
 
   if (state.bookmarks.length === 0) {
@@ -308,21 +411,18 @@ function initTheme() {
 function applyTheme() {
   const body = document.body;
   const btnText = document.getElementById('theme-text');
-  const sunIcon = document.querySelector('.sun-icon');
-  const moonIcon = document.querySelector('.moon-icon');
+  const mobileBtnText = document.getElementById('mobile-theme-text');
 
   if (state.theme === 'light') {
     body.classList.remove('dark-theme');
     body.classList.add('light-theme');
     if (btnText) btnText.textContent = 'Dark Mode';
-    if (sunIcon) sunIcon.style.display = 'none';
-    if (moonIcon) moonIcon.style.display = 'inline-block';
+    if (mobileBtnText) mobileBtnText.textContent = 'Dark Mode';
   } else {
     body.classList.remove('light-theme');
     body.classList.add('dark-theme');
     if (btnText) btnText.textContent = 'Light Mode';
-    if (sunIcon) sunIcon.style.display = 'inline-block';
-    if (moonIcon) moonIcon.style.display = 'none';
+    if (mobileBtnText) mobileBtnText.textContent = 'Light Mode';
   }
   localStorage.setItem('goa-tracker-theme', state.theme);
 }
@@ -336,50 +436,35 @@ function toggleTheme() {
 // NAVIGATION & TAB SWITCHING
 // ==========================================
 
+function closeMobileNavDrawer() {
+  const drawer = document.getElementById('mobile-nav-drawer');
+  const backdrop = document.getElementById('mobile-nav-backdrop');
+  const toggleBtn = document.getElementById('mobile-menu-toggle-btn');
+  if (drawer) drawer.classList.remove('open');
+  if (backdrop) backdrop.classList.remove('open');
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+}
+
+function closeMobileDrawers() {
+  const readerWrapper = document.getElementById('reader-nav-wrapper');
+  const explorerToc = document.getElementById('explorer-toc-panel');
+  if (readerWrapper) readerWrapper.classList.remove('drawer-open');
+  if (explorerToc) explorerToc.classList.remove('drawer-open');
+  closeAllChapterPickers();
+  closeMobileNavDrawer();
+}
+
 function switchTab(tabId) {
   state.activeTab = tabId;
+  closeMobileDrawers();
 
-  document.querySelectorAll('.nav-btn').forEach(btn => {
+  document.querySelectorAll('.nav-btn, .mobile-nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
   });
 
   document.querySelectorAll('.tab-pane').forEach(pane => {
     pane.classList.toggle('active', pane.id === `tab-${tabId}`);
   });
-
-  const viewTitle = document.getElementById('current-view-title');
-  const viewSubtitle = document.getElementById('current-view-subtitle');
-
-  switch (tabId) {
-    case 'dashboard':
-      viewTitle.textContent = 'Dashboard Overview';
-      viewSubtitle.textContent = 'Consolidated overview of the Goa Panchayat Raj Act, 1994';
-      break;
-    case 'reader':
-      viewTitle.textContent = 'Full Act Reader';
-      viewSubtitle.textContent = 'Filter, read, and bookmark consolidated provisions in their current form';
-      break;
-    case 'explorer':
-      viewTitle.textContent = 'Act Explorer';
-      viewSubtitle.textContent = 'Inspect chapter hierarchy, historical versions, and amendment diffs';
-      break;
-    case 'timeline':
-      viewTitle.textContent = 'Amendment Timeline';
-      viewSubtitle.textContent = 'Chronology of legislative Acts, Ordinances & Notifications (1994–2025)';
-      break;
-    case 'compare':
-      viewTitle.textContent = 'Compare Engine';
-      viewSubtitle.textContent = 'Inline & side-by-side statutory diff analysis';
-      break;
-    case 'database':
-      viewTitle.textContent = 'Manage Database';
-      viewSubtitle.textContent = 'Export, backup, or import custom JSON databases';
-      break;
-    case 'search':
-      viewTitle.textContent = 'Global Act Search';
-      viewSubtitle.textContent = 'Full-text contextual search across all 302 sections';
-      break;
-  }
 
   renderView(tabId);
 }
@@ -409,8 +494,7 @@ function navigateToReaderSection(sectionId) {
   if (!section) return;
   state.readerChapterFilter = section.chapterId;
   state.readerActiveSecId = sectionId;
-  const chSelect = document.getElementById('reader-chapter-filter');
-  if (chSelect) chSelect.value = section.chapterId;
+  updateReaderChapterLabel();
   switchTab('reader');
 }
 
@@ -449,18 +533,91 @@ function setupEventListeners() {
     headerThemeBtn.addEventListener('click', toggleTheme);
   }
 
-  // Bookmarks Popover
+  // Mobile Header Search Bar & Sync
+  const mobileSearchToggle = document.getElementById('header-search-toggle-btn');
+  const mobileSearchBar = document.getElementById('mobile-search-bar');
+  const mobileSearchInput = document.getElementById('mobile-search-input');
+  const mobileSearchClear = document.getElementById('mobile-search-clear-btn');
+
+  if (mobileSearchToggle && mobileSearchBar && mobileSearchInput) {
+    mobileSearchToggle.addEventListener('click', () => {
+      const isOpen = mobileSearchBar.style.display === 'block';
+      mobileSearchBar.style.display = isOpen ? 'none' : 'block';
+      if (!isOpen) {
+        mobileSearchInput.value = document.getElementById('global-search-input').value || '';
+        mobileSearchInput.focus();
+      }
+    });
+
+    mobileSearchInput.addEventListener('input', (e) => {
+      const desktopSearch = document.getElementById('global-search-input');
+      if (desktopSearch) {
+        desktopSearch.value = e.target.value;
+        desktopSearch.dispatchEvent(new Event('input'));
+      }
+    });
+
+    mobileSearchInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        state.globalSearchQuery = mobileSearchInput.value.toLowerCase().trim();
+        if (state.globalSearchQuery.length > 0) switchTab('search');
+      }
+    });
+
+    if (mobileSearchClear) {
+      mobileSearchClear.addEventListener('click', () => {
+        mobileSearchInput.value = '';
+        const desktopClear = document.getElementById('search-clear-btn');
+        if (desktopClear) desktopClear.click();
+      });
+    }
+  }
+
+  // Mobile Drawer Toggles (Reader & Explorer)
+  const readerMobileIdxBtn = document.getElementById('reader-mobile-index-btn');
+  const readerNavCloseBtn = document.getElementById('reader-nav-close-btn');
+  const readerNavWrapper = document.getElementById('reader-nav-wrapper');
+  if (readerMobileIdxBtn && readerNavWrapper) {
+    readerMobileIdxBtn.addEventListener('click', () => readerNavWrapper.classList.add('drawer-open'));
+  }
+  if (readerNavCloseBtn && readerNavWrapper) {
+    readerNavCloseBtn.addEventListener('click', () => readerNavWrapper.classList.remove('drawer-open'));
+  }
+
+  const explorerMobileTocBtn = document.getElementById('explorer-mobile-toc-btn');
+  const explorerTocCloseBtn = document.getElementById('explorer-toc-close-btn');
+  const explorerTocPanel = document.getElementById('explorer-toc-panel');
+  if (explorerMobileTocBtn && explorerTocPanel) {
+    explorerMobileTocBtn.addEventListener('click', () => explorerTocPanel.classList.add('drawer-open'));
+  }
+  if (explorerTocCloseBtn && explorerTocPanel) {
+    explorerTocCloseBtn.addEventListener('click', () => explorerTocPanel.classList.remove('drawer-open'));
+  }
+
+  // Bookmarks Popover & Mobile Hamburger Menu
   const bmToggle = document.getElementById('bookmarks-toggle-btn');
+  const mobileBmBtn = document.getElementById('mobile-bookmarks-btn');
+  const bmCloseBtn = document.getElementById('bookmarks-close-btn');
   const bmPopover = document.getElementById('bookmarks-popover');
   const bmClearAll = document.getElementById('bookmarks-clear-all');
-  if (bmToggle && bmPopover) {
-    bmToggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const visible = bmPopover.style.display === 'block';
-      bmPopover.style.display = visible ? 'none' : 'block';
-    });
+
+  const toggleBmPopover = (e) => {
+    e.stopPropagation();
+    closeMobileNavDrawer();
+    if (!bmPopover) return;
+    const visible = bmPopover.style.display === 'block';
+    bmPopover.style.display = visible ? 'none' : 'block';
+  };
+
+  if (bmToggle) bmToggle.addEventListener('click', toggleBmPopover);
+  if (mobileBmBtn) mobileBmBtn.addEventListener('click', toggleBmPopover);
+  if (bmCloseBtn && bmPopover) bmCloseBtn.addEventListener('click', () => { bmPopover.style.display = 'none'; });
+
+  if (bmPopover) {
     document.addEventListener('click', (e) => {
-      if (!bmPopover.contains(e.target) && e.target !== bmToggle) {
+      const clickedTrigger = (bmToggle && bmToggle.contains(e.target)) || (mobileBmBtn && mobileBmBtn.contains(e.target));
+      if (!bmPopover.contains(e.target) && !clickedTrigger) {
         bmPopover.style.display = 'none';
       }
     });
@@ -476,47 +633,32 @@ function setupEventListeners() {
     });
   }
 
-  // Tab Navigation
-  document.querySelectorAll('.nav-btn').forEach(btn => {
+  // Mobile Hamburger Slide-Out Menu
+  const mobileMenuBtn = document.getElementById('mobile-menu-toggle-btn');
+  const mobileNavDrawer = document.getElementById('mobile-nav-drawer');
+  const mobileNavBackdrop = document.getElementById('mobile-nav-backdrop');
+  const mobileNavClose = document.getElementById('mobile-nav-close-btn');
+  const mobileThemeBtn = document.getElementById('mobile-theme-btn');
+
+  const openMobileNavDrawer = () => {
+    if (mobileNavDrawer) mobileNavDrawer.classList.add('open');
+    if (mobileNavBackdrop) mobileNavBackdrop.classList.add('open');
+    if (mobileMenuBtn) mobileMenuBtn.setAttribute('aria-expanded', 'true');
+  };
+
+  if (mobileMenuBtn) mobileMenuBtn.addEventListener('click', openMobileNavDrawer);
+  if (mobileNavClose) mobileNavClose.addEventListener('click', closeMobileNavDrawer);
+  if (mobileNavBackdrop) mobileNavBackdrop.addEventListener('click', closeMobileNavDrawer);
+  if (mobileThemeBtn) mobileThemeBtn.addEventListener('click', toggleTheme);
+
+  // Tab Navigation (Desktop top tabs + Mobile drawer items)
+  document.querySelectorAll('.nav-btn, .mobile-nav-item').forEach(btn => {
     btn.addEventListener('click', () => {
       switchTab(btn.getAttribute('data-tab'));
     });
   });
 
-  // Dashboard Hero & Actions
-  const heroReadBtn = document.getElementById('hero-start-reading-btn');
-  if (heroReadBtn) heroReadBtn.addEventListener('click', () => switchTab('reader'));
-
-  const heroCompareBtn = document.getElementById('hero-compare-btn');
-  if (heroCompareBtn) heroCompareBtn.addEventListener('click', () => switchTab('compare'));
-
-  const dashTimelineBtn = document.getElementById('dash-view-timeline-btn');
-  if (dashTimelineBtn) dashTimelineBtn.addEventListener('click', () => switchTab('timeline'));
-
-  const dashExplorerBtn = document.getElementById('dash-browse-explorer-btn');
-  if (dashExplorerBtn) dashExplorerBtn.addEventListener('click', () => switchTab('explorer'));
-
-  document.querySelectorAll('.topic-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const q = chip.getAttribute('data-search-jump') || '';
-      const searchInput = document.getElementById('global-search-input');
-      if (searchInput) {
-        searchInput.value = q;
-        document.getElementById('search-clear-btn').style.display = 'block';
-        const hint = document.getElementById('search-kbd-hint');
-        if (hint) hint.style.display = 'none';
-      }
-      state.globalSearchQuery = q.toLowerCase();
-      switchTab('search');
-    });
-  });
-
-  document.querySelectorAll('.flow-node').forEach(node => {
-    node.addEventListener('click', () => {
-      const secId = node.getAttribute('data-sec-id');
-      if (secId) navigateToSection(secId);
-    });
-  });
+  initHomeCarousel();
 
   // Keyboard shortcuts: Ctrl+Alt+D for Admin DB, '/' to focus search, Left/Right in Reader
   document.addEventListener('keydown', (e) => {
@@ -604,13 +746,13 @@ function setupEventListeners() {
     renderFullActReader();
   });
 
-  const rChapterSelect = document.getElementById('reader-chapter-filter');
-  if (rChapterSelect) {
-    rChapterSelect.addEventListener('change', (e) => {
-      state.readerChapterFilter = e.target.value;
-      renderFullActReader();
-    });
-  }
+  // Custom Chapter Pickers across all views
+  ['reader', 'explorer', 'compare', 'search'].forEach(bindChapterPicker);
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.chapter-picker')) {
+      closeAllChapterPickers();
+    }
+  });
 
   document.getElementById('filter-show-vp').addEventListener('change', (e) => {
     state.readerShowVp = e.target.checked;
@@ -786,64 +928,119 @@ function renderView(viewId) {
 }
 
 // ==========================================
-// 1. DASHBOARD VIEW
+// 1. HOME IMAGE CAROUSEL
 // ==========================================
 
-function renderDashboard() {
-  document.getElementById('stat-chapters').textContent = chaptersData.length;
-  document.getElementById('stat-sections').textContent = sectionsData.length;
+let carouselIndex = 0;
+let carouselTimer = null;
 
-  const totalAmendments = Math.max(0, timelineData.length - 1);
-  document.getElementById('stat-amendments').textContent = totalAmendments;
+function showCarouselSlide(idx) {
+  const slides = document.querySelectorAll('#carousel-track .carousel-slide');
+  const dots = document.querySelectorAll('#carousel-dots .carousel-dot');
+  if (slides.length === 0) return;
 
-  const latestAct = timelineData[timelineData.length - 1];
-  if (latestAct) {
-    document.getElementById('stat-latest-year').textContent = latestAct.year;
+  carouselIndex = (idx + slides.length) % slides.length;
+  slides.forEach((slide, i) => slide.classList.toggle('active', i === carouselIndex));
+  dots.forEach((dot, i) => dot.classList.toggle('active', i === carouselIndex));
+}
+
+function startCarouselAutoPlay() {
+  stopCarouselAutoPlay();
+  carouselTimer = setInterval(() => {
+    if (state.activeTab === 'dashboard') {
+      showCarouselSlide(carouselIndex + 1);
+    }
+  }, 5000);
+}
+
+function stopCarouselAutoPlay() {
+  if (carouselTimer) {
+    clearInterval(carouselTimer);
+    carouselTimer = null;
   }
+}
 
-  // Render Recent Legislative Updates dynamically from timelineData
-  const updatesContainer = document.getElementById('recent-updates-list');
-  if (updatesContainer && timelineData.length > 0) {
-    const recentItems = timelineData.slice(-3).reverse();
-    updatesContainer.innerHTML = recentItems.map((item, idx) => {
-      const timelineIdx = timelineData.length - 1 - idx;
-      const badgeClass = idx === 0 ? 'badge-amber' : (idx === 1 ? 'badge-success' : 'badge-primary');
-      const shortAct = item.actNumber.length > 34 ? item.actNumber.slice(0, 34) + '…' : item.actNumber;
-      return `
-        <div class="update-item" data-timeline-idx="${timelineIdx}" role="button" tabindex="0">
-          <div class="update-item-top">
-            <span class="badge ${badgeClass}">${escapeHtml(shortAct)}</span>
-            <span class="update-item-date">${escapeHtml(item.date)}</span>
-          </div>
-          <h4>${escapeHtml(item.title)}</h4>
-          <p>${escapeHtml((item.keyChanges && item.keyChanges[0]) || item.description)}</p>
-        </div>
-      `;
-    }).join('');
+function initHomeCarousel() {
+  const carousel = document.getElementById('home-carousel');
+  if (!carousel) return;
 
-    updatesContainer.querySelectorAll('.update-item').forEach(card => {
-      card.addEventListener('click', () => {
-        state.selectedTimelineIndex = parseInt(card.getAttribute('data-timeline-idx'), 10) || 0;
-        switchTab('timeline');
-      });
+  const prevBtn = document.getElementById('carousel-prev-btn');
+  const nextBtn = document.getElementById('carousel-next-btn');
+  const dots = document.querySelectorAll('#carousel-dots .carousel-dot');
+
+  if (prevBtn) {
+    prevBtn.addEventListener('click', () => {
+      showCarouselSlide(carouselIndex - 1);
+      startCarouselAutoPlay();
     });
   }
-
-  // Wire Quick Access Section buttons cleanly
-  document.querySelectorAll('.quick-btn').forEach(btn => {
-    if (btn.id === 'db-export-btn') return;
-    const newBtn = btn.cloneNode(true);
-    btn.parentNode.replaceChild(newBtn, btn);
-    newBtn.addEventListener('click', () => {
-      const secId = newBtn.getAttribute('data-sec-id');
-      if (secId) navigateToSection(secId);
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => {
+      showCarouselSlide(carouselIndex + 1);
+      startCarouselAutoPlay();
+    });
+  }
+  dots.forEach(dot => {
+    dot.addEventListener('click', () => {
+      const idx = parseInt(dot.getAttribute('data-slide'), 10) || 0;
+      showCarouselSlide(idx);
+      startCarouselAutoPlay();
     });
   });
+
+  carousel.addEventListener('mouseenter', stopCarouselAutoPlay);
+  carousel.addEventListener('mouseleave', startCarouselAutoPlay);
+
+  let touchStartX = 0;
+  carousel.addEventListener('touchstart', (e) => {
+    touchStartX = e.changedTouches[0].screenX;
+    stopCarouselAutoPlay();
+  }, { passive: true });
+  carousel.addEventListener('touchend', (e) => {
+    const diff = e.changedTouches[0].screenX - touchStartX;
+    if (Math.abs(diff) > 40) {
+      showCarouselSlide(diff < 0 ? carouselIndex + 1 : carouselIndex - 1);
+    }
+    startCarouselAutoPlay();
+  }, { passive: true });
+
+  showCarouselSlide(0);
+  startCarouselAutoPlay();
+}
+
+function renderDashboard() {
+  showCarouselSlide(carouselIndex);
 }
 
 // ==========================================
 // 2. FULL ACT READER VIEW
 // ==========================================
+
+function scrollContainerToItem(container, item) {
+  if (!container || !item) return;
+  const isHorizontal = container.scrollWidth > container.clientWidth && container.scrollHeight <= container.clientHeight + 4;
+  if (isHorizontal) {
+    const itemLeft = item.offsetLeft;
+    const itemRight = itemLeft + item.offsetWidth;
+    const viewLeft = container.scrollLeft;
+    const viewRight = viewLeft + container.clientWidth;
+    if (itemLeft < viewLeft) {
+      container.scrollLeft = Math.max(0, itemLeft - 12);
+    } else if (itemRight > viewRight) {
+      container.scrollLeft = itemRight - container.clientWidth + 12;
+    }
+    return;
+  }
+  const itemTop = item.offsetTop;
+  const itemBottom = itemTop + item.offsetHeight;
+  const viewTop = container.scrollTop;
+  const viewBottom = viewTop + container.clientHeight;
+  if (itemTop < viewTop) {
+    container.scrollTop = Math.max(0, itemTop - 10);
+  } else if (itemBottom > viewBottom) {
+    container.scrollTop = itemBottom - container.clientHeight + 10;
+  }
+}
 
 function stepReaderSection(delta) {
   const list = state.readerMatchedList || [];
@@ -854,11 +1051,13 @@ function stepReaderSection(delta) {
     state.readerActiveSecId = list[nextIdx].id;
     const navSidebar = document.getElementById('reader-nav-sidebar');
     if (navSidebar) {
+      let activeItem = null;
       navSidebar.querySelectorAll('.reader-nav-item').forEach(el => {
         const isActive = el.getAttribute('data-nav-sec-id') === state.readerActiveSecId;
         el.classList.toggle('active', isActive);
-        if (isActive) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (isActive) activeItem = el;
       });
+      if (activeItem) scrollContainerToItem(navSidebar, activeItem);
     }
     renderActiveSectionContent();
   }
@@ -866,14 +1065,16 @@ function stepReaderSection(delta) {
 
 async function renderFullActReader() {
   const container = document.getElementById('full-act-text-container');
-  const chSelect = document.getElementById('reader-chapter-filter');
   if (!container) return;
 
-  // Populate Chapter filter dropdown once
-  if (chSelect && chSelect.options.length <= 1 && chaptersData.length > 0) {
-    chSelect.innerHTML = `<option value="all">All Chapters (${chaptersData.length})</option>` +
-      chaptersData.map(c => `<option value="${c.id}" ${state.readerChapterFilter === c.id ? 'selected' : ''}>${escapeHtml(c.title)}</option>`).join('');
-  }
+  renderChapterPickerOptions('reader', {
+    selectedId: state.readerChapterFilter,
+    includeAll: true,
+    onSelect: (id) => {
+      state.readerChapterFilter = id;
+      renderFullActReader();
+    }
+  });
 
   if (!searchIndexData) {
     container.innerHTML = `
@@ -957,6 +1158,7 @@ async function renderFullActReader() {
           state.readerActiveSecId = sec.id;
           navSidebar.querySelectorAll('.reader-nav-item').forEach(i => i.classList.remove('active'));
           item.classList.add('active');
+          closeMobileDrawers();
           renderActiveSectionContent();
         });
         navSidebar.appendChild(item);
@@ -1024,14 +1226,20 @@ function renderActiveSectionContent() {
 
       <div class="reader-section-body ${state.readerSerifMode ? 'serif-mode' : ''}">${bodyHtml}</div>
 
-      <div class="reader-pager-bar">
-        <button type="button" class="pager-btn" id="reader-prev-btn" ${prevSec ? '' : 'disabled'}>
-          <span>&larr; ${prevSec ? `Sec ${prevSec.number}: ${escapeHtml(prevSec.title)}` : 'Start of view'}</span>
-        </button>
-        <button type="button" class="pager-btn" id="reader-next-btn" ${nextSec ? '' : 'disabled'}>
-          <span>${nextSec ? `Sec ${nextSec.number}: ${escapeHtml(nextSec.title)}` : 'End of view'} &rarr;</span>
-        </button>
-      </div>
+      ${(prevSec || nextSec) ? `
+        <div class="reader-pager-bar">
+          ${prevSec ? `
+            <button type="button" class="pager-btn" id="reader-prev-btn">
+              <span>&larr; Sec ${escapeHtml(prevSec.number)}: ${escapeHtml(prevSec.title)}</span>
+            </button>
+          ` : '<span class="pager-spacer" aria-hidden="true"></span>'}
+          ${nextSec ? `
+            <button type="button" class="pager-btn" id="reader-next-btn">
+              <span>Sec ${escapeHtml(nextSec.number)}: ${escapeHtml(nextSec.title)} &rarr;</span>
+            </button>
+          ` : '<span class="pager-spacer" aria-hidden="true"></span>'}
+        </div>
+      ` : ''}
     </div>
   `;
 
@@ -1077,22 +1285,17 @@ function renderActiveSectionContent() {
 // ==========================================
 
 function renderExplorerTOC() {
-  const chapterSelect = document.getElementById('chapter-select');
   const tocList = document.getElementById('explorer-toc-list');
-  if (!chapterSelect || !tocList) return;
+  if (!tocList) return;
 
-  if (chapterSelect.options.length === 0) {
-    chapterSelect.innerHTML = chaptersData.map(chap =>
-      `<option value="${chap.id}" ${state.selectedChapterId === chap.id ? 'selected' : ''}>${escapeHtml(chap.title)}</option>`
-    ).join('');
-
-    chapterSelect.addEventListener('change', (e) => {
-      state.selectedChapterId = e.target.value;
+  renderChapterPickerOptions('explorer', {
+    selectedId: state.selectedChapterId,
+    includeAll: false,
+    onSelect: (id) => {
+      state.selectedChapterId = id;
       renderExplorerTOC();
-    });
-  } else {
-    chapterSelect.value = state.selectedChapterId;
-  }
+    }
+  });
 
   tocList.innerHTML = '';
 
@@ -1134,6 +1337,7 @@ function renderExplorerTOC() {
 
     secBtn.addEventListener('click', () => {
       state.selectedSectionId = sec.id;
+      closeMobileDrawers();
       renderExplorerDetail();
       tocList.querySelectorAll('.toc-sec-btn').forEach(btn => btn.classList.remove('active'));
       secBtn.classList.add('active');
@@ -1141,7 +1345,7 @@ function renderExplorerTOC() {
 
     tocList.appendChild(secBtn);
     if (state.selectedSectionId === sec.id) {
-      setTimeout(() => secBtn.scrollIntoView({ block: 'nearest' }), 0);
+      setTimeout(() => scrollContainerToItem(tocList, secBtn), 0);
     }
   });
 }
@@ -1365,7 +1569,7 @@ function renderTimeline() {
     });
     track.appendChild(navItem);
     if (isActive) {
-      setTimeout(() => navItem.scrollIntoView({ block: 'nearest' }), 0);
+      setTimeout(() => scrollContainerToItem(track, navItem), 0);
     }
   });
 
@@ -1376,6 +1580,19 @@ function renderTimeline() {
     (s.amendedYears && s.amendedYears.includes(activeAct.year)) ||
     (activeAct.year === 1994 && (!s.insertedYear || s.insertedYear <= 1994))
   );
+
+  const timelineCounts = {};
+  amendedSecs.forEach(s => {
+    timelineCounts[s.chapterId] = (timelineCounts[s.chapterId] || 0) + 1;
+  });
+
+  if (state.timelineChapterFilter !== 'all' && !timelineCounts[state.timelineChapterFilter]) {
+    state.timelineChapterFilter = 'all';
+  }
+
+  const visibleImpactedSecs = state.timelineChapterFilter === 'all'
+    ? amendedSecs
+    : amendedSecs.filter(s => s.chapterId === state.timelineChapterFilter);
 
   panel.innerHTML = `
     <div class="timeline-content-header">
@@ -1400,9 +1617,25 @@ function renderTimeline() {
       </div>
 
       <div class="timeline-changes-list" style="margin-top: 20px;">
-        <h4>Impacted Act Sections (${amendedSecs.length})</h4>
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
-          ${amendedSecs.map(s => `
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <h4 style="margin-bottom: 0;">Impacted Act Sections (${visibleImpactedSecs.length})</h4>
+          <div class="chapter-picker" id="timeline-chapter-picker">
+            <button type="button" id="timeline-chapter-btn" class="chapter-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span id="timeline-chapter-label">All Chapters</span>
+              <span aria-hidden="true">&#9662;</span>
+            </button>
+            <div class="chapter-picker-backdrop" id="timeline-chapter-backdrop"></div>
+            <div class="chapter-picker-menu chapter-picker-menu-right chapter-picker-menu-up" id="timeline-chapter-menu" role="listbox" aria-label="Filter Impacted Sections by Chapter">
+              <div class="chapter-picker-menu-header">
+                <strong>Filter by Chapter</strong>
+                <button type="button" id="timeline-chapter-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close chapters">&times;</button>
+              </div>
+              <div class="chapter-picker-options" id="timeline-chapter-options"></div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          ${visibleImpactedSecs.map(s => `
             <button type="button" class="quick-btn timeline-impacted-sec-btn" data-sec-id="${s.id}">
               <strong>Sec ${escapeHtml(s.number)}</strong>
               <span>${escapeHtml(s.title)}</span>
@@ -1413,6 +1646,18 @@ function renderTimeline() {
       </div>
     </div>
   `;
+
+  bindChapterPicker('timeline');
+  renderChapterPickerOptions('timeline', {
+    selectedId: state.timelineChapterFilter,
+    includeAll: true,
+    countsByChapter: timelineCounts,
+    totalCount: amendedSecs.length,
+    onSelect: (id) => {
+      state.timelineChapterFilter = id;
+      renderTimeline();
+    }
+  });
 
   panel.querySelectorAll('.timeline-impacted-sec-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1429,14 +1674,35 @@ async function updateCompareVersionSelectors() {
   const sectionSelect = document.getElementById('compare-section-select');
   if (!sectionSelect) return;
 
-  if (sectionSelect.options.length === 0) {
-    const amendedSections = sectionsData.filter(s => s.amendedYears && s.amendedYears.length > 0);
-    sectionSelect.innerHTML = amendedSections.map(s =>
-      `<option value="${s.id}" ${state.compareSectionId === s.id ? 'selected' : ''}>Section ${escapeHtml(s.number)} — ${escapeHtml(s.title)}</option>`
-    ).join('');
-  } else {
-    sectionSelect.value = state.compareSectionId;
+  const allAmended = sectionsData.filter(s => s.amendedYears && s.amendedYears.length > 0);
+  const compareCounts = {};
+  allAmended.forEach(s => {
+    compareCounts[s.chapterId] = (compareCounts[s.chapterId] || 0) + 1;
+  });
+
+  renderChapterPickerOptions('compare', {
+    selectedId: state.compareChapterFilter,
+    includeAll: true,
+    countsByChapter: compareCounts,
+    totalCount: allAmended.length,
+    onSelect: (id) => {
+      state.compareChapterFilter = id;
+      updateCompareVersionSelectors().then(() => renderCompareEngine());
+    }
+  });
+
+  const filteredAmended = state.compareChapterFilter === 'all'
+    ? allAmended
+    : allAmended.filter(s => s.chapterId === state.compareChapterFilter);
+
+  if (filteredAmended.length > 0 && !filteredAmended.some(s => s.id === state.compareSectionId)) {
+    state.compareSectionId = filteredAmended[0].id;
   }
+
+  sectionSelect.innerHTML = filteredAmended.map(s =>
+    `<option value="${s.id}" ${state.compareSectionId === s.id ? 'selected' : ''}>Section ${escapeHtml(s.number)} — ${escapeHtml(s.title)}</option>`
+  ).join('');
+  sectionSelect.value = state.compareSectionId;
 
   const section = await loadSectionDetails(state.compareSectionId);
   if (!section || !section.versions) return;
@@ -1624,7 +1890,8 @@ async function renderSearchResults() {
     output.innerHTML = '';
   }
 
-  const matches = [];
+  const allMatches = [];
+  const searchCounts = {};
   sectionsData.forEach(sec => {
     const rawBody = (searchIndexData && searchIndexData[sec.id]) || '';
     const text = rawBody.toLowerCase();
@@ -1643,11 +1910,31 @@ async function renderSearchResults() {
       if (!snippetText) {
         snippetText = rawBody.substring(0, 140).trim();
       }
-      matches.push({ section: sec, snippet: snippetText });
+      allMatches.push({ section: sec, snippet: snippetText });
+      searchCounts[sec.chapterId] = (searchCounts[sec.chapterId] || 0) + 1;
     }
   });
 
-  summary.innerHTML = `Found <strong>${matches.length}</strong> sections referencing <strong>"${escapeHtml(state.globalSearchQuery)}"</strong>.`;
+  if (state.searchChapterFilter !== 'all' && !searchCounts[state.searchChapterFilter]) {
+    state.searchChapterFilter = 'all';
+  }
+
+  renderChapterPickerOptions('search', {
+    selectedId: state.searchChapterFilter,
+    includeAll: true,
+    countsByChapter: searchCounts,
+    totalCount: allMatches.length,
+    onSelect: (id) => {
+      state.searchChapterFilter = id;
+      renderSearchResults();
+    }
+  });
+
+  const matches = state.searchChapterFilter === 'all'
+    ? allMatches
+    : allMatches.filter(m => m.section.chapterId === state.searchChapterFilter);
+
+  summary.innerHTML = `Found <strong>${matches.length}</strong> sections referencing <strong>"${escapeHtml(state.globalSearchQuery)}"</strong>${state.searchChapterFilter !== 'all' ? ` in ${escapeHtml(getChapterLabelText(state.searchChapterFilter))}` : ''}.`;
 
   if (matches.length === 0) {
     output.innerHTML = `
