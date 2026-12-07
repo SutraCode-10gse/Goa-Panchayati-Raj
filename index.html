@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GOA PANCHAYATI RAJ ACT — Legislative Tracker</title>
+  <title>Goa Panchayati Raj Act — Legislative Tracker</title>
   <meta name="description" content="An interactive legislative history tracker for the Goa Panchayat Raj Act, 1994 and its amendments up to Act 24 & Ordinance 1 of 2025.">
-  <link rel="stylesheet" href="styles.css?v=3.1.0">
-  <!-- Official rsms.me/inter Font -->
+  <link rel="stylesheet" href="styles.css?v=3.14.0">
+  <!-- Official rsms.me/inter Font & Header Display/Navigation Fonts -->
   <link rel="preconnect" href="https://rsms.me/">
   <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
 </head>
 <body class="dark-theme">
   <!-- Layout Wrapper -->
@@ -23,47 +26,61 @@
           </button>
         </div>
 
-        <h1 class="site-brand-title" id="brand-home-trigger" role="button" tabindex="0">GOA PANCHAYATI RAJ ACT</h1>
+        <h1 class="site-brand-title" id="brand-home-trigger" role="button" tabindex="0">Goa Panchayati Raj Act</h1>
 
         <div class="header-utilities">
-          <div class="header-search-desktop">
-            <div class="search-box-wrapper">
-              <input type="text" id="global-search-input" placeholder="Search Act, sec, keyword..." aria-label="Search Act">
-              <kbd class="kbd-hint" id="search-kbd-hint" title="Press / to search">/</kbd>
-              <button id="search-clear-btn" style="display: none;" aria-label="Clear search">&times;</button>
-            </div>
+          <div class="site-font-controls desktop-only-util" role="group" aria-label="Adjust site text size">
+            <button type="button" class="site-font-btn" id="site-font-dec" aria-label="Decrease site text size" title="Decrease text size">A-</button>
+            <button type="button" class="site-font-btn" id="site-font-inc" aria-label="Increase site text size" title="Increase text size">A+</button>
           </div>
 
-          <button id="header-search-toggle-btn" class="header-util-btn mobile-only-btn" type="button">Search</button>
-
-          <button id="bookmarks-toggle-btn" class="header-util-btn desktop-only-util" type="button" title="Saved Section Bookmarks">
-            <span>Bookmarks</span>
-            <span class="bookmark-count-pill" id="bookmarks-count-badge">0</span>
+          <button id="header-search-toggle-btn" class="header-icon-util-btn" type="button" aria-label="Search Act" aria-expanded="false" title="Search Act (/)">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
           </button>
 
-          <button id="theme-toggle-btn" class="header-util-btn desktop-only-util" type="button" aria-label="Toggle Theme">
-            <span id="theme-text">Light Mode</span>
+          <button id="bookmarks-toggle-btn" class="header-icon-util-btn desktop-only-util" type="button" aria-label="Saved Section Bookmarks" title="Saved Section Bookmarks">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span class="bookmark-count-pill icon-badge" id="bookmarks-count-badge">0</span>
+          </button>
+
+          <button id="theme-toggle-btn" class="header-icon-util-btn desktop-only-util" type="button" aria-label="Switch to Light Mode" title="Toggle Dark / Light Theme">
+            <svg id="theme-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
           </button>
         </div>
       </div>
 
-      <!-- Horizontal Navigation Menu (Desktop/Tablet: Text-only, active underline) -->
+      <!-- Horizontal Navigation Menu (Underline Only) -->
       <nav class="header-nav-bar" aria-label="Primary Navigation">
         <ul>
           <li>
             <button class="nav-btn active" data-tab="dashboard" id="btn-dashboard">Home</button>
           </li>
           <li>
-            <button class="nav-btn" data-tab="reader" id="btn-reader">Full Act Reader</button>
+            <button class="nav-btn" data-tab="reader" id="btn-reader">Full Act</button>
           </li>
           <li>
             <button class="nav-btn" data-tab="explorer" id="btn-explorer">Act Explorer</button>
           </li>
           <li>
-            <button class="nav-btn" data-tab="timeline" id="btn-timeline">Amendment Timeline</button>
+            <button class="nav-btn" data-tab="timeline" id="btn-timeline">Amendments</button>
           </li>
           <li>
-            <button class="nav-btn" data-tab="compare" id="btn-compare">Compare Engine</button>
+            <button class="nav-btn" data-tab="compare" id="btn-compare">Compare</button>
           </li>
           <li id="nav-db-container" style="display: none;">
             <button class="nav-btn" data-tab="database" id="btn-database">Manage Database</button>
@@ -76,32 +93,52 @@
     <div class="mobile-nav-backdrop" id="mobile-nav-backdrop"></div>
     <aside class="mobile-nav-drawer" id="mobile-nav-drawer" aria-label="Mobile Navigation Menu">
       <div class="mobile-drawer-header">
-        <strong>GOA PANCHAYATI RAJ ACT</strong>
+        <strong>Goa Panchayati Raj Act</strong>
         <button type="button" id="mobile-nav-close-btn" class="mobile-drawer-close" style="display: inline-flex;" aria-label="Close menu">&times;</button>
       </div>
       <nav class="mobile-drawer-links">
         <button class="mobile-nav-item active" data-tab="dashboard" type="button">Home</button>
-        <button class="mobile-nav-item" data-tab="reader" type="button">Full Act Reader</button>
+        <button class="mobile-nav-item" data-tab="reader" type="button">Full Act</button>
         <button class="mobile-nav-item" data-tab="explorer" type="button">Act Explorer</button>
-        <button class="mobile-nav-item" data-tab="timeline" type="button">Amendment Timeline</button>
-        <button class="mobile-nav-item" data-tab="compare" type="button">Compare Engine</button>
+        <button class="mobile-nav-item" data-tab="timeline" type="button">Amendments</button>
+        <button class="mobile-nav-item" data-tab="compare" type="button">Compare</button>
       </nav>
       <div class="mobile-drawer-footer">
-        <button id="mobile-bookmarks-btn" class="header-util-btn mobile-drawer-util-btn" type="button">
-          <span>Bookmarks</span>
-          <span class="bookmark-count-pill" id="mobile-bookmarks-count-badge">0</span>
+        <div class="site-font-controls mobile-drawer-font-controls" role="group" aria-label="Adjust site text size">
+          <button type="button" class="site-font-btn" id="mobile-font-dec" aria-label="Decrease site text size">A-</button>
+          <button type="button" class="site-font-btn" id="mobile-font-inc" aria-label="Increase site text size">A+</button>
+        </div>
+        <button id="mobile-bookmarks-btn" class="header-icon-util-btn mobile-drawer-icon-btn" type="button" aria-label="Saved Section Bookmarks" title="Saved Section Bookmarks">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span class="bookmark-count-pill icon-badge" id="mobile-bookmarks-count-badge">0</span>
         </button>
-        <button id="mobile-theme-btn" class="header-util-btn mobile-drawer-util-btn" type="button">
-          <span id="mobile-theme-text">Light Mode</span>
+        <button id="mobile-theme-btn" class="header-icon-util-btn mobile-drawer-icon-btn" type="button" aria-label="Switch to Light Mode" title="Toggle Dark / Light Theme">
+          <svg id="mobile-theme-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
         </button>
       </div>
     </aside>
 
-    <!-- Mobile Global Search Bar -->
-    <div class="mobile-search-bar" id="mobile-search-bar" style="display: none;">
-      <div class="search-box-wrapper">
-        <input type="text" id="mobile-search-input" placeholder="Search Act, section, keyword..." aria-label="Search Act Mobile">
-        <button id="mobile-search-clear-btn" type="button" aria-label="Clear search">&times;</button>
+    <!-- Expandable Global Search Bar (Desktop & Mobile) -->
+    <div class="mobile-search-bar" id="header-search-bar" style="display: none;">
+      <div class="header-search-bar-inner">
+        <div class="search-box-wrapper">
+          <input type="text" id="global-search-input" placeholder="Search Act, section, keyword..." aria-label="Search Act">
+          <kbd class="kbd-hint" id="search-kbd-hint" title="Press / to search">/</kbd>
+          <button id="search-clear-btn" style="display: none;" type="button" aria-label="Clear search">&times;</button>
+        </div>
+        <button id="header-search-close-btn" class="mobile-drawer-close" style="display: inline-flex; width: 32px; height: 32px; font-size: 1.15rem;" type="button" aria-label="Close search">&times;</button>
       </div>
     </div>
 
@@ -123,45 +160,25 @@
     <main class="workspace">
       <div class="content-viewport">
 
-        <!-- 1. HOME TAB (Clean Image Carousel below header) -->
+        <!-- 1. HOME TAB (Clean High-Res Image Carousel below header) -->
         <section id="tab-dashboard" class="tab-pane active">
           <div class="home-carousel-stage">
             <div class="carousel-card" id="home-carousel" aria-roledescription="carousel" aria-label="Goa Heritage & Governance Gallery">
               <div class="carousel-track" id="carousel-track">
-                <div class="carousel-slide active">
+                <div class="carousel-slide carousel-slide-top active">
                   <img src="assets/images/goa-assembly.jpg" alt="Goa Legislative Assembly Complex, Porvorim">
-                  <div class="carousel-caption">
-                    <span class="carousel-caption-tag">Legislative Seat</span>
-                    <h2>Goa Legislative Assembly Complex</h2>
-                    <p>Enacting rural local self-governance legislation under the Goa Panchayat Raj Act, 1994</p>
-                  </div>
+                </div>
+
+                <div class="carousel-slide">
+                  <img src="assets/images/dudhsagar.jpg" alt="Dudhsagar Falls, Goa">
                 </div>
 
                 <div class="carousel-slide">
                   <img src="assets/images/tambdi-surla.jpg" alt="Mahadev Temple, Tambdi Surla, Goa">
-                  <div class="carousel-caption">
-                    <span class="carousel-caption-tag">Cultural Heritage</span>
-                    <h2>Mahadev Temple, Tambdi Surla</h2>
-                    <p>Preserving Goa's historic rural communities across 12 statutory chapters</p>
-                  </div>
-                </div>
-
-                <div class="carousel-slide">
-                  <img src="assets/images/goa-coast.jpg" alt="Goa Coastal Village Landscape">
-                  <div class="carousel-caption">
-                    <span class="carousel-caption-tag">Village &amp; Zilla Tiers</span>
-                    <h2>Goa's Coastal &amp; Village Panchayats</h2>
-                    <p>Two-tier Panchayati Raj administration across North Goa and South Goa</p>
-                  </div>
                 </div>
 
                 <div class="carousel-slide carousel-slide-emblem">
-                  <img src="assets/images/goa-emblem.jpg" alt="Official State Emblem of Government of Goa">
-                  <div class="carousel-caption">
-                    <span class="carousel-caption-tag">Official Seal</span>
-                    <h2>Government of Goa</h2>
-                    <p>Consolidated statutory text amended up to Act 24 &amp; Ordinance 1 of 2025</p>
-                  </div>
+                  <img src="assets/images/goa-emblem.png" alt="Official State Emblem of Government of Goa">
                 </div>
               </div>
 
@@ -208,29 +225,11 @@
             </div>
 
             <div class="reader-toolbar-right">
-              <div class="toolbar-filters">
-                <label class="filter-chip">
-                  <input type="checkbox" id="filter-show-vp" checked>
-                  <span class="chip-dot dot-vp"></span>
-                  <span>Village</span>
-                </label>
-                <label class="filter-chip">
-                  <input type="checkbox" id="filter-show-zp" checked>
-                  <span class="chip-dot dot-zp"></span>
-                  <span>Zilla</span>
-                </label>
-                <label class="filter-chip">
-                  <input type="checkbox" id="filter-amended-only">
-                  <span class="chip-dot dot-amended"></span>
-                  <span>Amended Only</span>
-                </label>
-              </div>
-
-              <div class="reader-typography-controls" title="Adjust Reading Typography">
-                <button type="button" class="typo-btn" id="reader-font-dec" aria-label="Decrease font size">A-</button>
-                <button type="button" class="typo-btn" id="reader-font-inc" aria-label="Increase font size">A+</button>
-                <button type="button" class="typo-btn" id="reader-serif-toggle" aria-label="Toggle Serif Font" title="Toggle Legal Serif Font">Serif</button>
-              </div>
+              <nav class="toolbar-tier-links" aria-label="Filter by Panchayat Tier">
+                <a href="#village" class="tier-text-link" id="filter-link-vp" data-tier="vp" aria-pressed="false">Village</a>
+                <span class="tier-link-sep" aria-hidden="true">|</span>
+                <a href="#zilla" class="tier-text-link" id="filter-link-zp" data-tier="zp" aria-pressed="false">Zilla</a>
+              </nav>
             </div>
           </div>
 
@@ -331,26 +330,75 @@
             </div>
 
             <div class="compare-input-group compare-input-wide">
-              <label for="compare-section-select">Select Amended Section</label>
-              <select id="compare-section-select"></select>
+              <label>Select Amended Section</label>
+              <div class="chapter-picker chapter-picker-full" id="compare-section-picker">
+                <button type="button" id="compare-section-btn" class="chapter-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="compare-section-label">Section 66</span>
+                  <span aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="chapter-picker-backdrop" id="compare-section-backdrop"></div>
+                <div class="chapter-picker-menu" id="compare-section-menu" role="listbox" aria-label="Select Amended Section">
+                  <div class="chapter-picker-menu-header">
+                    <strong>Select Amended Section</strong>
+                    <button type="button" id="compare-section-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close sections">&times;</button>
+                  </div>
+                  <div class="chapter-picker-options" id="compare-section-options"></div>
+                </div>
+              </div>
             </div>
 
             <div class="compare-input-group">
-              <label for="compare-version-a">Base Version (Older)</label>
-              <select id="compare-version-a"></select>
+              <label>Base Version (Older)</label>
+              <div class="chapter-picker" id="compare-version-a-picker">
+                <button type="button" id="compare-version-a-btn" class="chapter-picker-btn chapter-picker-btn-compact" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="compare-version-a-label">Version 1994</span>
+                  <span aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="chapter-picker-backdrop" id="compare-version-a-backdrop"></div>
+                <div class="chapter-picker-menu chapter-picker-menu-compact" id="compare-version-a-menu" role="listbox" aria-label="Base Version">
+                  <div class="chapter-picker-menu-header">
+                    <strong>Base Version</strong>
+                    <button type="button" id="compare-version-a-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close versions">&times;</button>
+                  </div>
+                  <div class="chapter-picker-options" id="compare-version-a-options"></div>
+                </div>
+              </div>
             </div>
 
             <div class="compare-input-group">
-              <label for="compare-version-b">Target Version (Newer)</label>
-              <select id="compare-version-b"></select>
+              <label>Target Version (Newer)</label>
+              <div class="chapter-picker" id="compare-version-b-picker">
+                <button type="button" id="compare-version-b-btn" class="chapter-picker-btn chapter-picker-btn-compact" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="compare-version-b-label">Version Latest</span>
+                  <span aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="chapter-picker-backdrop" id="compare-version-b-backdrop"></div>
+                <div class="chapter-picker-menu chapter-picker-menu-compact" id="compare-version-b-menu" role="listbox" aria-label="Target Version">
+                  <div class="chapter-picker-menu-header">
+                    <strong>Target Version</strong>
+                    <button type="button" id="compare-version-b-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close versions">&times;</button>
+                  </div>
+                  <div class="chapter-picker-options" id="compare-version-b-options"></div>
+                </div>
+              </div>
             </div>
 
             <div class="compare-input-group">
-              <label for="compare-mode-toggle">Diff Layout</label>
-              <select id="compare-mode-toggle">
-                <option value="inline">Inline (Track Changes)</option>
-                <option value="side">Side-by-Side Comparison</option>
-              </select>
+              <label>Diff Layout</label>
+              <div class="chapter-picker" id="compare-mode-picker">
+                <button type="button" id="compare-mode-btn" class="chapter-picker-btn chapter-picker-btn-compact" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="compare-mode-label">Inline (Track Changes)</span>
+                  <span aria-hidden="true">&#9662;</span>
+                </button>
+                <div class="chapter-picker-backdrop" id="compare-mode-backdrop"></div>
+                <div class="chapter-picker-menu chapter-picker-menu-compact chapter-picker-menu-right" id="compare-mode-menu" role="listbox" aria-label="Diff Layout">
+                  <div class="chapter-picker-menu-header">
+                    <strong>Diff Layout</strong>
+                    <button type="button" id="compare-mode-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close layouts">&times;</button>
+                  </div>
+                  <div class="chapter-picker-options" id="compare-mode-options"></div>
+                </div>
+              </div>
             </div>
 
             <div class="compare-diff-stats" id="compare-diff-stats"></div>
@@ -433,6 +481,6 @@
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
   <!-- Global scripts -->
-  <script src="app.js?v=3.0.0"></script>
+  <script src="app.js?v=3.7.0"></script>
 </body>
 </html>

@@ -46,18 +46,15 @@ const state = {
   selectedTimelineIndex: 0,
   timelineChapterFilter: 'all',
 
-  // Search & Reader State
+  // Search, Reader & Site Typography State
   globalSearchQuery: '',
   searchChapterFilter: 'all',
   readerSearchQuery: '',
   readerChapterFilter: 'all',
-  readerShowVp: true,
-  readerShowZp: true,
-  readerAmendedOnly: false,
+  readerTierFilter: 'all',
   readerActiveSecId: null,
   readerMatchedList: [],
-  readerFontSize: 16,
-  readerSerifMode: false,
+  siteFontSize: 16,
 
   // Bookmarks (section IDs)
   bookmarks: []
@@ -193,26 +190,33 @@ function initPreferences() {
     state.bookmarks = [];
   }
 
-  const savedFont = parseInt(localStorage.getItem('goa-reader-font-size') || '16', 10);
-  if (!Number.isNaN(savedFont) && savedFont >= 13 && savedFont <= 22) {
-    state.readerFontSize = savedFont;
+  const savedFont = parseInt(localStorage.getItem('goa-site-font-size') || '16', 10);
+  if (!Number.isNaN(savedFont) && savedFont >= 13 && savedFont <= 20) {
+    state.siteFontSize = savedFont;
   }
 
-  state.readerSerifMode = localStorage.getItem('goa-reader-serif') === 'true';
-  applyReaderTypography();
+  applySiteTypography();
   renderBookmarksPopover();
 }
 
-function applyReaderTypography() {
-  document.documentElement.style.setProperty('--reader-font-size', `${state.readerFontSize}px`);
-  const serifBtn = document.getElementById('reader-serif-toggle');
-  if (serifBtn) {
-    serifBtn.classList.toggle('active', state.readerSerifMode);
-  }
-  const bodyEl = document.querySelector('.reader-section-body');
-  if (bodyEl) {
-    bodyEl.classList.toggle('serif-mode', state.readerSerifMode);
-  }
+function applySiteTypography() {
+  document.documentElement.style.fontSize = `${state.siteFontSize}px`;
+  ['site-font-dec', 'mobile-font-dec'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = state.siteFontSize <= 13;
+  });
+  ['site-font-inc', 'mobile-font-inc'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = state.siteFontSize >= 20;
+  });
+}
+
+function stepSiteFontSize(delta) {
+  const next = Math.min(20, Math.max(13, state.siteFontSize + delta));
+  if (next === state.siteFontSize) return;
+  state.siteFontSize = next;
+  localStorage.setItem('goa-site-font-size', state.siteFontSize.toString());
+  applySiteTypography();
 }
 
 function toggleBookmark(secId) {
@@ -248,42 +252,112 @@ function getChapterLabelText(chapterId) {
   return ch ? formatChapterShort(ch.title) : 'All Chapters';
 }
 
-function closeChapterPickerByPrefix(prefix) {
-  const picker = document.getElementById(`${prefix}-chapter-picker`);
-  const btn = document.getElementById(`${prefix}-chapter-btn`);
+const ALL_PICKER_IDS = [
+  'reader-chapter',
+  'explorer-chapter',
+  'explorer-base',
+  'explorer-target',
+  'compare-chapter',
+  'compare-section',
+  'compare-version-a',
+  'compare-version-b',
+  'compare-mode',
+  'timeline-chapter',
+  'search-chapter'
+];
+
+function closePickerById(pickerId) {
+  const picker = document.getElementById(`${pickerId}-picker`);
+  const btn = document.getElementById(`${pickerId}-btn`);
   if (picker) picker.classList.remove('open');
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
-function closeAllChapterPickers(exceptPrefix = null) {
-  ['reader', 'explorer', 'compare', 'timeline', 'search'].forEach(p => {
-    if (p !== exceptPrefix) closeChapterPickerByPrefix(p);
+function closeAllPickers(exceptId = null) {
+  ALL_PICKER_IDS.forEach(id => {
+    if (id !== exceptId) closePickerById(id);
   });
 }
 
-function bindChapterPicker(prefix) {
-  const picker = document.getElementById(`${prefix}-chapter-picker`);
-  const btn = document.getElementById(`${prefix}-chapter-btn`);
-  const backdrop = document.getElementById(`${prefix}-chapter-backdrop`);
-  const closeBtn = document.getElementById(`${prefix}-chapter-close`);
+function bindThemedPicker(pickerId) {
+  const picker = document.getElementById(`${pickerId}-picker`);
+  const btn = document.getElementById(`${pickerId}-btn`);
+  const backdrop = document.getElementById(`${pickerId}-backdrop`);
+  const closeBtn = document.getElementById(`${pickerId}-close`);
   if (!picker || !btn || picker.dataset.bound === '1') return;
 
   picker.dataset.bound = '1';
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    closeAllChapterPickers(prefix);
+    closeAllPickers(pickerId);
     const isOpen = picker.classList.toggle('open');
     btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
   });
-  if (backdrop) backdrop.addEventListener('click', () => closeChapterPickerByPrefix(prefix));
-  if (closeBtn) closeBtn.addEventListener('click', () => closeChapterPickerByPrefix(prefix));
+  if (backdrop) backdrop.addEventListener('click', () => closePickerById(pickerId));
+  if (closeBtn) closeBtn.addEventListener('click', () => closePickerById(pickerId));
+}
+
+function buildThemedPickerHtml({ id, label, compact = true, right = false, modalTitle = 'Select Option' }) {
+  const btnClass = compact ? 'chapter-picker-btn chapter-picker-btn-compact' : 'chapter-picker-btn';
+  const menuClasses = ['chapter-picker-menu'];
+  if (compact) menuClasses.push('chapter-picker-menu-compact');
+  if (right) menuClasses.push('chapter-picker-menu-right');
+
+  return `
+    <div class="chapter-picker" id="${id}-picker">
+      <button type="button" id="${id}-btn" class="${btnClass}" aria-haspopup="listbox" aria-expanded="false">
+        <span id="${id}-label">${escapeHtml(label)}</span>
+        <span aria-hidden="true">&#9662;</span>
+      </button>
+      <div class="chapter-picker-backdrop" id="${id}-backdrop"></div>
+      <div class="${menuClasses.join(' ')}" id="${id}-menu" role="listbox" aria-label="${escapeHtml(modalTitle)}">
+        <div class="chapter-picker-menu-header">
+          <strong>${escapeHtml(modalTitle)}</strong>
+          <button type="button" id="${id}-close" class="mobile-drawer-close" style="display: inline-flex; width: 28px; height: 28px; font-size: 1.1rem;" aria-label="Close options">&times;</button>
+        </div>
+        <div class="chapter-picker-options" id="${id}-options"></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderThemedPickerOptions(pickerId, { selectedValue, labelText, items, onSelect }) {
+  bindThemedPicker(pickerId);
+  const labelEl = document.getElementById(`${pickerId}-label`);
+  const optionsEl = document.getElementById(`${pickerId}-options`);
+  if (labelEl) labelEl.textContent = labelText;
+  if (!optionsEl) return;
+
+  optionsEl.innerHTML = items.map(item => `
+    <button type="button" class="chapter-picker-option ${selectedValue === item.value ? 'active' : ''}" data-picker-val="${escapeHtml(item.value)}" role="option">
+      <span class="chapter-opt-main">${item.code ? `<span class="chapter-opt-code">${escapeHtml(item.code)}</span>` : ''}${escapeHtml(item.label)}</span>
+      ${item.count !== undefined && item.count !== null ? `<span class="chapter-opt-count">${escapeHtml(String(item.count))}</span>` : ''}
+    </button>
+  `).join('');
+
+  optionsEl.querySelectorAll('.chapter-picker-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      const val = opt.getAttribute('data-picker-val');
+      closePickerById(pickerId);
+      if (onSelect) onSelect(val);
+    });
+  });
+}
+
+function closeChapterPickerByPrefix(prefix) {
+  closePickerById(`${prefix}-chapter`);
+}
+
+function closeAllChapterPickers(exceptPrefix = null) {
+  closeAllPickers(exceptPrefix ? `${exceptPrefix}-chapter` : null);
+}
+
+function bindChapterPicker(prefix) {
+  bindThemedPicker(`${prefix}-chapter`);
 }
 
 function renderChapterPickerOptions(prefix, { selectedId, includeAll = true, countsByChapter = null, totalCount = null, onSelect }) {
-  const labelEl = document.getElementById(`${prefix}-chapter-label`);
-  const optionsEl = document.getElementById(`${prefix}-chapter-options`);
-  if (labelEl) labelEl.textContent = getChapterLabelText(selectedId);
-  if (!optionsEl || chaptersData.length === 0) return;
+  if (chaptersData.length === 0) return;
 
   const getCount = (id) => {
     if (countsByChapter) return countsByChapter[id] || 0;
@@ -291,35 +365,24 @@ function renderChapterPickerOptions(prefix, { selectedId, includeAll = true, cou
   };
   const allCount = totalCount !== null ? totalCount : sectionsData.length;
 
-  let html = '';
+  const items = [];
   if (includeAll) {
-    html += `
-      <button type="button" class="chapter-picker-option ${selectedId === 'all' ? 'active' : ''}" data-chapter-id="all" role="option">
-        <span class="chapter-opt-main"><span class="chapter-opt-code">ALL</span>All Chapters</span>
-        <span class="chapter-opt-count">${allCount}</span>
-      </button>
-    `;
+    items.push({ value: 'all', code: 'ALL', label: 'All Chapters', count: allCount });
   }
-
   chaptersData.forEach(c => {
     const count = getCount(c.id);
     if (countsByChapter && count === 0) return;
     const parts = splitChapterTitle(c.title);
-    html += `
-      <button type="button" class="chapter-picker-option ${selectedId === c.id ? 'active' : ''}" data-chapter-id="${c.id}" role="option">
-        <span class="chapter-opt-main"><span class="chapter-opt-code">${escapeHtml(parts.code)}</span>${escapeHtml(parts.name)}</span>
-        <span class="chapter-opt-count">${count}</span>
-      </button>
-    `;
+    items.push({ value: c.id, code: parts.code, label: parts.name, count });
   });
 
-  optionsEl.innerHTML = html;
-  optionsEl.querySelectorAll('.chapter-picker-option').forEach(opt => {
-    opt.addEventListener('click', () => {
-      const nextId = opt.getAttribute('data-chapter-id') || (includeAll ? 'all' : chaptersData[0]?.id);
-      closeChapterPickerByPrefix(prefix);
-      if (onSelect) onSelect(nextId);
-    });
+  renderThemedPickerOptions(`${prefix}-chapter`, {
+    selectedValue: selectedId,
+    labelText: getChapterLabelText(selectedId),
+    items,
+    onSelect: (nextId) => {
+      if (onSelect) onSelect(nextId || (includeAll ? 'all' : chaptersData[0]?.id));
+    }
   });
 }
 
@@ -401,30 +464,55 @@ function updateDbStatusIndicator(isCustom, isFallback = false) {
 // ==========================================
 
 function initTheme() {
-  const savedTheme = localStorage.getItem('goa-tracker-theme');
-  if (savedTheme) {
+  const savedTheme = localStorage.getItem('goa-tracker-theme-v3');
+  if (savedTheme === 'light' || savedTheme === 'dark') {
     state.theme = savedTheme;
   }
   applyTheme();
 }
 
+function getThemeIconMarkup(isLight) {
+  if (isLight) {
+    return `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>`;
+  }
+  return `<circle cx="12" cy="12" r="5"></circle>
+    <line x1="12" y1="1" x2="12" y2="3"></line>
+    <line x1="12" y1="21" x2="12" y2="23"></line>
+    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+    <line x1="1" y1="12" x2="3" y2="12"></line>
+    <line x1="21" y1="12" x2="23" y2="12"></line>
+    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>`;
+}
+
 function applyTheme() {
   const body = document.body;
-  const btnText = document.getElementById('theme-text');
-  const mobileBtnText = document.getElementById('mobile-theme-text');
+  const isLight = state.theme === 'light';
+  const nextLabel = isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode';
 
-  if (state.theme === 'light') {
+  if (isLight) {
     body.classList.remove('dark-theme');
     body.classList.add('light-theme');
-    if (btnText) btnText.textContent = 'Dark Mode';
-    if (mobileBtnText) mobileBtnText.textContent = 'Dark Mode';
   } else {
     body.classList.remove('light-theme');
     body.classList.add('dark-theme');
-    if (btnText) btnText.textContent = 'Light Mode';
-    if (mobileBtnText) mobileBtnText.textContent = 'Light Mode';
   }
-  localStorage.setItem('goa-tracker-theme', state.theme);
+
+  ['theme-icon', 'mobile-theme-icon'].forEach(id => {
+    const svg = document.getElementById(id);
+    if (svg) svg.innerHTML = getThemeIconMarkup(isLight);
+  });
+
+  ['theme-toggle-btn', 'mobile-theme-btn'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.setAttribute('aria-label', nextLabel);
+      btn.setAttribute('title', nextLabel);
+    }
+  });
+
+  localStorage.setItem('goa-tracker-theme-v3', state.theme);
 }
 
 function toggleTheme() {
@@ -533,45 +621,29 @@ function setupEventListeners() {
     headerThemeBtn.addEventListener('click', toggleTheme);
   }
 
-  // Mobile Header Search Bar & Sync
-  const mobileSearchToggle = document.getElementById('header-search-toggle-btn');
-  const mobileSearchBar = document.getElementById('mobile-search-bar');
-  const mobileSearchInput = document.getElementById('mobile-search-input');
-  const mobileSearchClear = document.getElementById('mobile-search-clear-btn');
+  // Expandable Unified Header Search Bar (Desktop & Mobile)
+  const searchToggleBtn = document.getElementById('header-search-toggle-btn');
+  const headerSearchBar = document.getElementById('header-search-bar');
+  const headerSearchCloseBtn = document.getElementById('header-search-close-btn');
+  const globalSearchInputEl = document.getElementById('global-search-input');
 
-  if (mobileSearchToggle && mobileSearchBar && mobileSearchInput) {
-    mobileSearchToggle.addEventListener('click', () => {
-      const isOpen = mobileSearchBar.style.display === 'block';
-      mobileSearchBar.style.display = isOpen ? 'none' : 'block';
-      if (!isOpen) {
-        mobileSearchInput.value = document.getElementById('global-search-input').value || '';
-        mobileSearchInput.focus();
-      }
-    });
-
-    mobileSearchInput.addEventListener('input', (e) => {
-      const desktopSearch = document.getElementById('global-search-input');
-      if (desktopSearch) {
-        desktopSearch.value = e.target.value;
-        desktopSearch.dispatchEvent(new Event('input'));
-      }
-    });
-
-    mobileSearchInput.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        state.globalSearchQuery = mobileSearchInput.value.toLowerCase().trim();
-        if (state.globalSearchQuery.length > 0) switchTab('search');
-      }
-    });
-
-    if (mobileSearchClear) {
-      mobileSearchClear.addEventListener('click', () => {
-        mobileSearchInput.value = '';
-        const desktopClear = document.getElementById('search-clear-btn');
-        if (desktopClear) desktopClear.click();
-      });
+  const setHeaderSearchOpen = (open) => {
+    if (!headerSearchBar) return;
+    headerSearchBar.style.display = open ? 'block' : 'none';
+    if (searchToggleBtn) searchToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && globalSearchInputEl) {
+      globalSearchInputEl.focus();
     }
+  };
+
+  if (searchToggleBtn && headerSearchBar) {
+    searchToggleBtn.addEventListener('click', () => {
+      const isOpen = headerSearchBar.style.display === 'block';
+      setHeaderSearchOpen(!isOpen);
+    });
+  }
+  if (headerSearchCloseBtn) {
+    headerSearchCloseBtn.addEventListener('click', () => setHeaderSearchOpen(false));
   }
 
   // Mobile Drawer Toggles (Reader & Explorer)
@@ -678,8 +750,12 @@ function setupEventListeners() {
 
     if (!isTyping && e.key === '/') {
       e.preventDefault();
-      const gs = document.getElementById('global-search-input');
-      if (gs) gs.focus();
+      setHeaderSearchOpen(true);
+      return;
+    }
+
+    if (e.key === 'Escape' && headerSearchBar && headerSearchBar.style.display === 'block') {
+      setHeaderSearchOpen(false);
       return;
     }
 
@@ -754,64 +830,32 @@ function setupEventListeners() {
     }
   });
 
-  document.getElementById('filter-show-vp').addEventListener('change', (e) => {
-    state.readerShowVp = e.target.checked;
-    renderFullActReader();
-  });
-
-  document.getElementById('filter-show-zp').addEventListener('change', (e) => {
-    state.readerShowZp = e.target.checked;
-    renderFullActReader();
-  });
-
-  const amendedOnlyEl = document.getElementById('filter-amended-only');
-  if (amendedOnlyEl) {
-    amendedOnlyEl.addEventListener('change', (e) => {
-      state.readerAmendedOnly = e.target.checked;
+  document.querySelectorAll('.tier-text-link').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const tier = link.getAttribute('data-tier');
+      state.readerTierFilter = state.readerTierFilter === tier ? 'all' : tier;
+      document.querySelectorAll('.tier-text-link').forEach(el => {
+        const isActive = el.getAttribute('data-tier') === state.readerTierFilter;
+        el.classList.toggle('active', isActive);
+        el.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
       renderFullActReader();
     });
-  }
-
-  // Reader Typography Controls
-  document.getElementById('reader-font-dec').addEventListener('click', () => {
-    state.readerFontSize = Math.max(13, state.readerFontSize - 1);
-    localStorage.setItem('goa-reader-font-size', state.readerFontSize.toString());
-    applyReaderTypography();
   });
 
-  document.getElementById('reader-font-inc').addEventListener('click', () => {
-    state.readerFontSize = Math.min(22, state.readerFontSize + 1);
-    localStorage.setItem('goa-reader-font-size', state.readerFontSize.toString());
-    applyReaderTypography();
+  // Site-Level Typography Controls (Desktop Header + Mobile Drawer)
+  ['site-font-dec', 'mobile-font-dec'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', () => stepSiteFontSize(-1));
+  });
+  ['site-font-inc', 'mobile-font-inc'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', () => stepSiteFontSize(1));
   });
 
-  document.getElementById('reader-serif-toggle').addEventListener('click', () => {
-    state.readerSerifMode = !state.readerSerifMode;
-    localStorage.setItem('goa-reader-serif', state.readerSerifMode.toString());
-    applyReaderTypography();
-  });
-
-  // Compare Engine Controls
-  document.getElementById('compare-section-select').addEventListener('change', (e) => {
-    state.compareSectionId = e.target.value;
-    updateCompareVersionSelectors();
-    renderCompareEngine();
-  });
-
-  document.getElementById('compare-version-a').addEventListener('change', (e) => {
-    state.compareVersionA = e.target.value;
-    renderCompareEngine();
-  });
-
-  document.getElementById('compare-version-b').addEventListener('change', (e) => {
-    state.compareVersionB = e.target.value;
-    renderCompareEngine();
-  });
-
-  document.getElementById('compare-mode-toggle').addEventListener('change', (e) => {
-    state.compareLayout = e.target.value;
-    renderCompareEngine();
-  });
+  // Bind custom themed pickers across Compare controls
+  ['compare-section', 'compare-version-a', 'compare-version-b', 'compare-mode'].forEach(bindThemedPicker);
 
   // Database Export
   document.getElementById('db-export-btn').addEventListener('click', async () => {
@@ -1104,9 +1148,8 @@ async function renderFullActReader() {
     let chapterSections = sectionsData.filter(s => s.chapterId === chapter.id);
 
     chapterSections = chapterSections.filter(s => {
-      if (s.tier === 'Village Panchayat' && !state.readerShowVp) return false;
-      if (s.tier === 'Zilla Panchayat' && !state.readerShowZp) return false;
-      if (state.readerAmendedOnly && (!s.amendedYears || s.amendedYears.length === 0)) return false;
+      if (state.readerTierFilter === 'vp' && s.tier === 'Zilla Panchayat') return false;
+      if (state.readerTierFilter === 'zp' && s.tier === 'Village Panchayat') return false;
       return true;
     });
 
@@ -1224,7 +1267,7 @@ function renderActiveSectionContent() {
         </div>
       </div>
 
-      <div class="reader-section-body ${state.readerSerifMode ? 'serif-mode' : ''}">${bodyHtml}</div>
+      <div class="reader-section-body">${bodyHtml}</div>
 
       ${(prevSec || nextSec) ? `
         <div class="reader-pager-bar">
@@ -1293,7 +1336,9 @@ function renderExplorerTOC() {
     includeAll: false,
     onSelect: (id) => {
       state.selectedChapterId = id;
+      state.selectedSectionId = null;
       renderExplorerTOC();
+      renderExplorerDetail();
     }
   });
 
@@ -1321,6 +1366,10 @@ function renderExplorerTOC() {
       </div>
     `;
     return;
+  }
+
+  if (!state.selectedSectionId || !chapterSections.some(s => s.id === state.selectedSectionId)) {
+    state.selectedSectionId = chapterSections[0].id;
   }
 
   chapterSections.forEach(sec => {
@@ -1408,19 +1457,12 @@ async function renderExplorerDetail() {
     return;
   }
 
-  if (!availableVersions.includes(state.explorerBaseVersion)) {
-    state.explorerBaseVersion = state.explorerDiffMode ? availableVersions[0] : (availableVersions.includes('Latest') ? 'Latest' : availableVersions[availableVersions.length - 1]);
-  }
   if (!availableVersions.includes(state.explorerTargetVersion)) {
     state.explorerTargetVersion = availableVersions.includes('Latest') ? 'Latest' : availableVersions[availableVersions.length - 1];
   }
-
-  const optionsBaseHtml = availableVersions.map(v =>
-    `<option value="${v}" ${state.explorerBaseVersion === v ? 'selected' : ''}>Version ${v}</option>`
-  ).join('');
-  const optionsTargetHtml = availableVersions.map(v =>
-    `<option value="${v}" ${state.explorerTargetVersion === v ? 'selected' : ''}>Version ${v}</option>`
-  ).join('');
+  if (!availableVersions.includes(state.explorerBaseVersion) || (state.explorerDiffMode && hasAmendments && state.explorerBaseVersion === state.explorerTargetVersion)) {
+    state.explorerBaseVersion = state.explorerDiffMode ? availableVersions[0] : (availableVersions.includes('Latest') ? 'Latest' : availableVersions[availableVersions.length - 1]);
+  }
 
   panel.innerHTML = `
     <div class="section-view-header">
@@ -1442,14 +1484,24 @@ async function renderExplorerDetail() {
     <div class="version-selector-bar">
       <div class="version-selectors">
         <div class="version-select-box">
-          <label for="explorer-base-v">View Version:</label>
-          <select id="explorer-base-v">${optionsBaseHtml}</select>
+          <label>View Version:</label>
+          ${buildThemedPickerHtml({
+            id: 'explorer-base',
+            label: `Version ${state.explorerBaseVersion}`,
+            compact: true,
+            modalTitle: 'View Version'
+          })}
         </div>
 
         ${hasAmendments ? `
           <div class="version-select-box" id="explorer-target-v-box" style="display: ${state.explorerDiffMode ? 'flex' : 'none'};">
-            <label for="explorer-target-v">Compare With:</label>
-            <select id="explorer-target-v">${optionsTargetHtml}</select>
+            <label>Compare With:</label>
+            ${buildThemedPickerHtml({
+              id: 'explorer-target',
+              label: `Version ${state.explorerTargetVersion}`,
+              compact: true,
+              modalTitle: 'Compare With Version'
+            })}
           </div>
         ` : ''}
       </div>
@@ -1522,15 +1574,27 @@ async function renderExplorerDetail() {
     });
   }
 
-  document.getElementById('explorer-base-v').addEventListener('change', (e) => {
-    state.explorerBaseVersion = e.target.value;
-    renderExplorerDetail();
+  const versionItems = availableVersions.map(v => ({ value: v, label: `Version ${v}` }));
+
+  renderThemedPickerOptions('explorer-base', {
+    selectedValue: state.explorerBaseVersion,
+    labelText: `Version ${state.explorerBaseVersion}`,
+    items: versionItems,
+    onSelect: (val) => {
+      state.explorerBaseVersion = val;
+      renderExplorerDetail();
+    }
   });
 
   if (hasAmendments) {
-    document.getElementById('explorer-target-v').addEventListener('change', (e) => {
-      state.explorerTargetVersion = e.target.value;
-      renderExplorerDetail();
+    renderThemedPickerOptions('explorer-target', {
+      selectedValue: state.explorerTargetVersion,
+      labelText: `Version ${state.explorerTargetVersion}`,
+      items: versionItems,
+      onSelect: (val) => {
+        state.explorerTargetVersion = val;
+        renderExplorerDetail();
+      }
     });
 
     document.getElementById('explorer-diff-toggle').addEventListener('change', (e) => {
@@ -1671,8 +1735,7 @@ function renderTimeline() {
 // ==========================================
 
 async function updateCompareVersionSelectors() {
-  const sectionSelect = document.getElementById('compare-section-select');
-  if (!sectionSelect) return;
+  if (!document.getElementById('compare-section-picker')) return;
 
   const allAmended = sectionsData.filter(s => s.amendedYears && s.amendedYears.length > 0);
   const compareCounts = {};
@@ -1699,10 +1762,20 @@ async function updateCompareVersionSelectors() {
     state.compareSectionId = filteredAmended[0].id;
   }
 
-  sectionSelect.innerHTML = filteredAmended.map(s =>
-    `<option value="${s.id}" ${state.compareSectionId === s.id ? 'selected' : ''}>Section ${escapeHtml(s.number)} — ${escapeHtml(s.title)}</option>`
-  ).join('');
-  sectionSelect.value = state.compareSectionId;
+  const selectedSecObj = filteredAmended.find(s => s.id === state.compareSectionId) || filteredAmended[0];
+  renderThemedPickerOptions('compare-section', {
+    selectedValue: state.compareSectionId,
+    labelText: selectedSecObj ? `Sec ${selectedSecObj.number} — ${selectedSecObj.title}` : 'Select Amended Section',
+    items: filteredAmended.map(s => ({
+      value: s.id,
+      code: `Sec ${s.number}`,
+      label: s.title
+    })),
+    onSelect: (val) => {
+      state.compareSectionId = val;
+      updateCompareVersionSelectors().then(() => renderCompareEngine());
+    }
+  });
 
   const section = await loadSectionDetails(state.compareSectionId);
   if (!section || !section.versions) return;
@@ -1721,15 +1794,44 @@ async function updateCompareVersionSelectors() {
     state.compareVersionB = availableVersions[availableVersions.length - 1];
   }
 
-  document.getElementById('compare-version-a').innerHTML = availableVersions.map(v =>
-    `<option value="${v}" ${state.compareVersionA === v ? 'selected' : ''}>Version ${v}</option>`
-  ).join('');
+  const versionItems = availableVersions.map(v => ({ value: v, label: `Version ${v}` }));
 
-  document.getElementById('compare-version-b').innerHTML = availableVersions.map(v =>
-    `<option value="${v}" ${state.compareVersionB === v ? 'selected' : ''}>Version ${v}</option>`
-  ).join('');
+  renderThemedPickerOptions('compare-version-a', {
+    selectedValue: state.compareVersionA,
+    labelText: `Version ${state.compareVersionA}`,
+    items: versionItems,
+    onSelect: (val) => {
+      state.compareVersionA = val;
+      updateCompareVersionSelectors().then(() => renderCompareEngine());
+    }
+  });
 
-  document.getElementById('compare-mode-toggle').value = state.compareLayout;
+  renderThemedPickerOptions('compare-version-b', {
+    selectedValue: state.compareVersionB,
+    labelText: `Version ${state.compareVersionB}`,
+    items: versionItems,
+    onSelect: (val) => {
+      state.compareVersionB = val;
+      updateCompareVersionSelectors().then(() => renderCompareEngine());
+    }
+  });
+
+  const modeLabels = {
+    inline: 'Inline (Track Changes)',
+    side: 'Side-by-Side Comparison'
+  };
+  renderThemedPickerOptions('compare-mode', {
+    selectedValue: state.compareLayout,
+    labelText: modeLabels[state.compareLayout] || modeLabels.inline,
+    items: [
+      { value: 'inline', label: 'Inline (Track Changes)' },
+      { value: 'side', label: 'Side-by-Side Comparison' }
+    ],
+    onSelect: (val) => {
+      state.compareLayout = val;
+      updateCompareVersionSelectors().then(() => renderCompareEngine());
+    }
+  });
 }
 
 async function renderCompareEngine() {
