@@ -1982,6 +1982,25 @@ button, select, input {
   cursor: not-allowed;
 }
 
+/* Cross-referenced Section Hyperlinks */
+.section-ref-link {
+  color: var(--accent-light);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 130, 56, 0.45);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  border-radius: 3px;
+  padding: 0 1px;
+  transition: color var(--transition-fast), background-color var(--transition-fast), text-decoration-color var(--transition-fast);
+}
+
+.section-ref-link:hover {
+  color: var(--text-primary);
+  background-color: var(--accent-soft);
+  text-decoration-color: var(--accent-color);
+}
+
 /* Search Highlight */
 .highlight-match {
   background-color: rgba(250, 204, 21, 0.28);

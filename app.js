@@ -563,11 +563,11 @@ function navigateToSection(sectionId) {
 
   state.selectedChapterId = section.chapterId;
   state.selectedSectionId = sectionId;
+  state.explorerDiffMode = false;
 
   if (section.amendedYears && section.amendedYears.length > 0) {
     state.explorerBaseVersion = '1994';
     state.explorerTargetVersion = 'Latest';
-    state.explorerDiffMode = false;
 
     state.compareSectionId = sectionId;
     state.compareVersionA = '1994';
@@ -580,6 +580,22 @@ function navigateToSection(sectionId) {
 function navigateToReaderSection(sectionId) {
   const section = sectionsData.find(s => s.id === sectionId);
   if (!section) return;
+
+  if (state.readerSearchQuery) {
+    state.readerSearchQuery = '';
+    const rSearchInput = document.getElementById('reader-search-input');
+    if (rSearchInput) rSearchInput.value = '';
+  }
+
+  if ((state.readerTierFilter === 'vp' && section.tier === 'Zilla Panchayat') ||
+      (state.readerTierFilter === 'zp' && section.tier === 'Village Panchayat')) {
+    state.readerTierFilter = 'all';
+    document.querySelectorAll('.tier-text-link').forEach(el => {
+      el.classList.remove('active');
+      el.setAttribute('aria-pressed', 'false');
+    });
+  }
+
   state.readerChapterFilter = section.chapterId;
   state.readerActiveSecId = sectionId;
   updateReaderChapterLabel();
@@ -856,6 +872,29 @@ function setupEventListeners() {
 
   // Bind custom themed pickers across Compare controls
   ['compare-section', 'compare-version-a', 'compare-version-b', 'compare-mode'].forEach(bindThemedPicker);
+
+  // Delegated cross-reference navigation in Full Act and Act Explorer
+  const readerContainer = document.getElementById('full-act-text-container');
+  if (readerContainer) {
+    readerContainer.addEventListener('click', (e) => {
+      const refLink = e.target.closest('.section-ref-link');
+      if (!refLink) return;
+      e.preventDefault();
+      const targetId = refLink.getAttribute('data-sec-id');
+      if (targetId) navigateToReaderSection(targetId);
+    });
+  }
+
+  const explorerPanel = document.getElementById('explorer-content-panel');
+  if (explorerPanel) {
+    explorerPanel.addEventListener('click', (e) => {
+      const refLink = e.target.closest('.section-ref-link');
+      if (!refLink) return;
+      e.preventDefault();
+      const targetId = refLink.getAttribute('data-sec-id');
+      if (targetId) navigateToSection(targetId);
+    });
+  }
 
   // Database Export
   document.getElementById('db-export-btn').addEventListener('click', async () => {
@@ -1234,7 +1273,7 @@ function renderActiveSectionContent() {
   const isBookmarked = state.bookmarks.includes(activeSec.id);
 
   const rawText = (searchIndexData && searchIndexData[activeSec.id]) || '';
-  const bodyHtml = formatLegalText(rawText);
+  const bodyHtml = formatLegalText(rawText, activeSec.id);
 
   const list = state.readerMatchedList || [];
   const currentIndex = list.findIndex(s => s.id === activeSec.id);
@@ -1559,7 +1598,7 @@ async function renderExplorerDetail() {
   } else {
     const normalText = section.versions[state.explorerBaseVersion] || '';
     textPane.style.whiteSpace = 'normal';
-    textPane.innerHTML = formatLegalText(normalText);
+    textPane.innerHTML = formatLegalText(normalText, section.id);
     const query = state.globalSearchQuery.trim();
     if (query.length >= 3) {
       highlightSearchQueryInElement(textPane, query);
@@ -2159,7 +2198,64 @@ function escapeRegExp(string) {
   return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function formatLegalText(text) {
+let sectionLookupCache = null;
+let sectionLookupSize = -1;
+
+function normalizeSectionNumKey(num) {
+  return String(num || '').trim().replace(/-/g, '').toUpperCase();
+}
+
+function findSectionByNumber(num) {
+  if (!sectionLookupCache || sectionLookupSize !== sectionsData.length) {
+    sectionLookupCache = new Map();
+    sectionsData.forEach(s => {
+      sectionLookupCache.set(normalizeSectionNumKey(s.number), s);
+    });
+    sectionLookupSize = sectionsData.length;
+  }
+  return sectionLookupCache.get(normalizeSectionNumKey(num)) || null;
+}
+
+/**
+ * Turns statutory "section <N>" and compound section-list citations inside already-escaped text
+ * into clickable links pointing to the referenced sections within this Act.
+ */
+function linkifySectionReferences(escapedText, currentSectionId = null) {
+  if (!escapedText || sectionsData.length === 0) return escapedText;
+
+  const phraseRe = /\b(sub-sections?|sections?)\s+(\d+(?:-[A-Za-z]+|[A-Za-z]+)?(?:\s*(?:,|and|or)\s*(?:sections?\s+)?\d+(?:-[A-Za-z]+|[A-Za-z]+)?)*)/gi;
+  const externalActGuard = /^\s*of\s+(?:the\s+)?(?:Indian|Code|Representation|Specific|Criminal|Civil|Transfer|Evidence|Contract|Limitation|Registration|Municipalit|Goa\s+(?!Panchayat)|Central\s+Act|\d{4}\b)/i;
+
+  return escapedText.replace(phraseRe, (fullMatch, prefix, listStr, offset) => {
+    if (prefix.toLowerCase().startsWith('sub-')) return fullMatch;
+
+    const afterText = escapedText.slice(offset + fullMatch.length);
+    if (externalActGuard.test(afterText)) return fullMatch;
+
+    const makeAnchor = (sec, displayText) =>
+      `<a href="#section-${escapeHtml(sec.id)}" class="section-ref-link" data-sec-id="${escapeHtml(sec.id)}" title="Go to Section ${escapeHtml(sec.number)}: ${escapeHtml(sec.title)}">${displayText}</a>`;
+
+    const isSingleRef = !/(?:,|\band\b|\bor\b)/i.test(listStr);
+    if (isSingleRef) {
+      const target = findSectionByNumber(listStr);
+      if (!target || target.id === currentSectionId) return fullMatch;
+      return makeAnchor(target, fullMatch);
+    }
+
+    const tokenRe = /(?:(\bsections?\s+))?(\d+(?:-[A-Za-z]+|[A-Za-z]+)?)/gi;
+    let linkedAny = false;
+    const linkedList = listStr.replace(tokenRe, (tokMatch, innerSecWord, num) => {
+      const target = findSectionByNumber(num);
+      if (!target || target.id === currentSectionId) return tokMatch;
+      linkedAny = true;
+      return makeAnchor(target, tokMatch);
+    });
+
+    return linkedAny ? `${prefix} ${linkedList}` : fullMatch;
+  });
+}
+
+function formatLegalText(text, currentSectionId = null) {
   if (!text) return '';
 
   const rawLines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
@@ -2214,18 +2310,20 @@ function formatLegalText(text) {
     }
   });
 
+  const renderProse = (raw) => linkifySectionReferences(escapeHtml(raw), currentSectionId);
+
   let html = '';
   paragraphs.forEach(para => {
     const titleRegex = /^(\d+(?:-[A-Z]+)?(?:-Z-[A-Z]+)?)\.\s+.*?\.\s*—+\s*$/;
     if (titleRegex.test(para)) return;
 
     if (para.startsWith('Provided that') || para.startsWith('Provided further that') || para.startsWith('Provided, however, that')) {
-      html += `<div class="legal-proviso">${escapeHtml(para)}</div>`;
+      html += `<div class="legal-proviso">${renderProse(para)}</div>`;
       return;
     }
 
     if (para.startsWith('Explanation')) {
-      html += `<div class="legal-explanation">${escapeHtml(para)}</div>`;
+      html += `<div class="legal-explanation">${renderProse(para)}</div>`;
       return;
     }
 
@@ -2234,7 +2332,7 @@ function formatLegalText(text) {
       html += `
         <div class="legal-subsection">
           <span class="legal-num">(${escapeHtml(subSecMatch[1])})</span>
-          <span class="legal-body">${escapeHtml(subSecMatch[2])}</span>
+          <span class="legal-body">${renderProse(subSecMatch[2])}</span>
         </div>
       `;
       return;
@@ -2245,7 +2343,7 @@ function formatLegalText(text) {
       html += `
         <div class="legal-clause">
           <span class="legal-num">(${escapeHtml(clauseMatch[1])})</span>
-          <span class="legal-body">${escapeHtml(clauseMatch[2])}</span>
+          <span class="legal-body">${renderProse(clauseMatch[2])}</span>
         </div>
       `;
       return;
@@ -2256,13 +2354,13 @@ function formatLegalText(text) {
       html += `
         <div class="legal-subclause">
           <span class="legal-num">(${escapeHtml(subClauseMatch[1])})</span>
-          <span class="legal-body">${escapeHtml(subClauseMatch[2])}</span>
+          <span class="legal-body">${renderProse(subClauseMatch[2])}</span>
         </div>
       `;
       return;
     }
 
-    html += `<p class="legal-paragraph">${escapeHtml(para)}</p>`;
+    html += `<p class="legal-paragraph">${renderProse(para)}</p>`;
   });
 
   return html;
